@@ -1,0 +1,25 @@
+package com.storage.management.dto.volume;
+
+import lombok.Builder;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+
+@Getter
+@Setter
+@Builder
+public class VolumeResponse {
+
+    private Long id;
+
+    private String name;
+
+    private String host;
+
+    private String ipAddress;
+
+    private String path;
+
+    private LocalDateTime createdAt;
+}
