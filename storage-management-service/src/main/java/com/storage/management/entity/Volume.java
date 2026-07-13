@@ -1,5 +1,6 @@
 package com.storage.management.entity;
 
+import com.storage.management.enums.VolumeStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -22,7 +23,7 @@ public class Volume {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "name", nullable = false, length = 100)
+    @Column(name = "name", nullable = false, length = 100,unique = true)
     private String name;
 
     @Column(name = "host", nullable = false, length = 100)
@@ -41,4 +42,8 @@ public class Volume {
     public void prePersist() {
         this.createdAt = LocalDateTime.now();
     }
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private VolumeStatus status;
 }

@@ -13,4 +13,7 @@ public interface VolumeRepository extends JpaRepository<Volume, Long> {
 
     boolean existsByPath(String path);
 
+    boolean existsByName(String name);
+
+
 }

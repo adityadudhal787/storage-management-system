@@ -1,5 +1,6 @@
 package com.storage.management.dto.volume;
 
+import com.storage.management.enums.VolumeStatus;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
@@ -22,4 +23,6 @@ public class VolumeResponse {
     private String path;
 
     private LocalDateTime createdAt;
+
+    private VolumeStatus status;
 }

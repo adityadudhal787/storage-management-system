@@ -16,6 +16,7 @@ public class VolumeMapper {
                 .host(volume.getHost())
                 .ipAddress(volume.getIpAddress())
                 .path(volume.getPath())
+                .status(volume.getStatus())
                 .createdAt(volume.getCreatedAt())
                 .build();
     }

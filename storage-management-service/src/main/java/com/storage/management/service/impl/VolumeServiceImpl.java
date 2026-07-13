@@ -5,9 +5,10 @@ import com.storage.management.dto.volume.VolumeResponse;
 import com.storage.management.entity.Volume;
 import com.storage.management.exception.ResourceAlreadyExistsException;
 import com.storage.management.exception.ResourceNotFoundException;
+import com.storage.management.mapper.VolumeMapper;
+import com.storage.management.repository.StoredFileRepository;
 import com.storage.management.repository.VolumeRepository;
 import com.storage.management.service.VolumeService;
-import com.storage.management.mapper.VolumeMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -20,8 +21,14 @@ public class VolumeServiceImpl implements VolumeService {
 
     private final VolumeRepository volumeRepository;
 
+    private final StoredFileRepository storedFileRepository;
+
     @Override
     public VolumeResponse createVolume(CreateVolumeRequest request) {
+
+        if (volumeRepository.existsByName(request.getName())) {
+            throw new ResourceAlreadyExistsException("Volume name already exists.");
+        }
 
         if (volumeRepository.existsByPath(request.getPath())) {
             throw new ResourceAlreadyExistsException("Volume path already exists.");
@@ -38,6 +45,7 @@ public class VolumeServiceImpl implements VolumeService {
                 .host(request.getHost())
                 .ipAddress(request.getIpAddress())
                 .path(request.getPath())
+                .status(request.getStatus())
                 .build();
 
         Volume savedVolume = volumeRepository.save(volume);
@@ -71,7 +79,28 @@ public class VolumeServiceImpl implements VolumeService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Volume not found with id : " + id));
 
+        if (storedFileRepository.existsByVolume(volume)) {
+            throw new RuntimeException(
+                    "Cannot delete volume because it contains files.");
+        }
+
+        File folder = new File(volume.getPath());
+
+        if (folder.exists()) {
+
+            File[] files = folder.listFiles();
+
+            if (files != null && files.length > 0) {
+                throw new RuntimeException(
+                        "Cannot delete volume because folder is not empty.");
+            }
+
+            if (!folder.delete()) {
+                throw new RuntimeException(
+                        "Unable to delete physical volume folder.");
+            }
+        }
+
         volumeRepository.delete(volume);
     }
-
 }

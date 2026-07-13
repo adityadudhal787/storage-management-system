@@ -1,5 +1,6 @@
 package com.storage.management.dto.volume;
 
+import com.storage.management.enums.VolumeStatus;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
@@ -19,4 +20,6 @@ public class CreateVolumeRequest {
 
     @NotBlank(message = "Path is required")
     private String path;
+
+    private VolumeStatus status;
 }
