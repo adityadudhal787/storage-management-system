@@ -1,5 +1,6 @@
 package com.storage.management.service.impl;
 
+import com.storage.management.config.StorageProperties;
 import com.storage.management.dto.volume.CreateVolumeRequest;
 import com.storage.management.dto.volume.VolumeResponse;
 import com.storage.management.entity.Volume;
@@ -13,6 +14,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.List;
 
 @Service
@@ -20,6 +23,8 @@ import java.util.List;
 public class VolumeServiceImpl implements VolumeService {
 
     private final VolumeRepository volumeRepository;
+
+    private final StorageProperties storageProperties;
 
     private final StoredFileRepository storedFileRepository;
 
@@ -34,7 +39,12 @@ public class VolumeServiceImpl implements VolumeService {
             throw new ResourceAlreadyExistsException("Volume path already exists.");
         }
 
-        File folder = new File(request.getPath());
+        Path folderPath = Paths.get(
+                storageProperties.getRootPath(),
+                request.getPath()
+        );
+
+        File folder = folderPath.toFile();
 
         if (!folder.exists()) {
             folder.mkdirs();
@@ -46,6 +56,12 @@ public class VolumeServiceImpl implements VolumeService {
                 .ipAddress(request.getIpAddress())
                 .path(request.getPath())
                 .status(request.getStatus())
+
+                // User enters MB → store bytes in DB
+                .maxSize(request.getMaxSize() * 1024 * 1024)
+
+                .operatingSystem(request.getOperatingSystem())
+
                 .build();
 
         Volume savedVolume = volumeRepository.save(volume);

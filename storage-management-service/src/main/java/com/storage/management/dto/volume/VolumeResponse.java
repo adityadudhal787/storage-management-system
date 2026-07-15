@@ -1,5 +1,6 @@
 package com.storage.management.dto.volume;
 
+import com.storage.management.enums.OperatingSystem;
 import com.storage.management.enums.VolumeStatus;
 import lombok.Builder;
 import lombok.Getter;
@@ -25,4 +26,8 @@ public class VolumeResponse {
     private LocalDateTime createdAt;
 
     private VolumeStatus status;
+
+    private Long maxSize;
+
+    private OperatingSystem operatingSystem;
 }

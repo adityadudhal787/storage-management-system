@@ -18,4 +18,12 @@ public class FileUploadResponse {
     private String message;
 
     private String checksum;
+
+    private Double volumeSize;
+    private Double usedSpace;
+    private Double remainingSpace;
+
+    private Integer usedPercentage;
+
+    private Integer remainingPercentage;
 }

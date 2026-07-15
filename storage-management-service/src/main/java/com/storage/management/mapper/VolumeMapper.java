@@ -17,6 +17,8 @@ public class VolumeMapper {
                 .ipAddress(volume.getIpAddress())
                 .path(volume.getPath())
                 .status(volume.getStatus())
+                .maxSize(volume.getMaxSize() / (1024 * 1024))
+                .operatingSystem(volume.getOperatingSystem())
                 .createdAt(volume.getCreatedAt())
                 .build();
     }

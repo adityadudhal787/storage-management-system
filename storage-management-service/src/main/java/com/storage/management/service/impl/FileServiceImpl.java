@@ -1,5 +1,6 @@
 package com.storage.management.service.impl;
 
+import com.storage.management.config.StorageProperties;
 import com.storage.management.dto.file.FileResponse;
 import com.storage.management.dto.file.FileUploadResponse;
 import com.storage.management.entity.StoredFile;
@@ -8,6 +9,7 @@ import com.storage.management.entity.Volume;
 import com.storage.management.enums.Role;
 import com.storage.management.enums.VolumeStatus;
 import com.storage.management.exception.ResourceNotFoundException;
+import com.storage.management.exception.VolumeCapacityExceededException;
 import com.storage.management.mapper.FileMapper;
 import com.storage.management.repository.StoredFileRepository;
 import com.storage.management.repository.UserRepository;
@@ -19,10 +21,13 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.multipart.MultipartFile;
 import com.storage.management.security.encryption.EncryptionService;
 
 import java.io.*;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,10 +43,11 @@ import java.nio.file.Files;
 @RequiredArgsConstructor
 public class FileServiceImpl implements FileService {
     private final EncryptionService encryptionService;
+    private final StorageProperties storageProperties;
     private final StoredFileRepository storedFileRepository;
     private final VolumeRepository volumeRepository;
-    private final UserRepository userRepository;
-    @Override
+    private final UserRepository userRepository;    @Override
+
     public FileUploadResponse uploadFile(Long volumeId, MultipartFile file) {
 
         Volume volume = volumeRepository.findById(volumeId)
@@ -54,13 +60,32 @@ public class FileServiceImpl implements FileService {
 
         User currentUser = getCurrentUser();
 
+        long usedSpace = calculateUsedSpace(volume);
+
+        long uploadedFileSize = file.getSize();
+
+        if (usedSpace + uploadedFileSize > volume.getMaxSize()) {
+
+            long availableSpace = volume.getMaxSize() - usedSpace;
+
+            throw new VolumeCapacityExceededException(
+                    "Volume capacity exceeded.",
+                    convertToMB(volume.getMaxSize()),
+                    convertToMB(usedSpace),
+                    convertToMB(availableSpace),
+                    convertToMB(uploadedFileSize)
+            );
+
+        }
+
         try {
 
-            File volumeFolder = new File(volume.getPath());
+            Path volumeFolder = Paths.get(
+                    storageProperties.getRootPath(),
+                    volume.getPath()
+            );
 
-            if (!volumeFolder.exists()) {
-                volumeFolder.mkdirs();
-            }
+            Files.createDirectories(volumeFolder);
 
             List<StoredFile> existingFiles =
                     storedFileRepository.findByVolume(volume);
@@ -75,8 +100,7 @@ public class FileServiceImpl implements FileService {
             );
             storedFileName = storedFileName + ".enc";
 
-            File destination =
-                    new File(volumeFolder, storedFileName);
+            Path destination = volumeFolder.resolve(storedFileName);
 
 // Read original file bytes
             byte[] originalBytes = file.getBytes();
@@ -88,9 +112,9 @@ public class FileServiceImpl implements FileService {
 // Encrypt file bytes
             byte[] encryptedBytes = encryptionService.encrypt(originalBytes);
 
-// Save encrypted bytes to disk
+
             Files.write(
-                    destination.toPath(),
+                    destination,
                     encryptedBytes,
                     StandardOpenOption.CREATE,
                     StandardOpenOption.TRUNCATE_EXISTING
@@ -102,7 +126,7 @@ public class FileServiceImpl implements FileService {
                     .contentType(file.getContentType())
                     .fileSize(file.getSize())
                     .checksum(checksum)
-                    .storagePath(destination.getAbsolutePath())
+                    .storagePath(volume.getPath() + "/" + storedFileName)
                     .uploadedAt(LocalDateTime.now())
                     .downloadCount(0L)
                     .volume(volume)
@@ -112,11 +136,28 @@ public class FileServiceImpl implements FileService {
             StoredFile savedFile =
                     storedFileRepository.save(storedFile);
 
+            long newUsedSpace = usedSpace + uploadedFileSize;
+
+            long remainingSpace = volume.getMaxSize() - newUsedSpace;
+
+            int usedPercentage =
+                    (int) ((newUsedSpace * 100) / volume.getMaxSize());
+
+            int remainingPercentage = 100 - usedPercentage;
+
             return FileUploadResponse.builder()
                     .fileId(savedFile.getId())
                     .fileName(savedFile.getOriginalFileName())
                     .checksum(savedFile.getChecksum())
                     .message("File uploaded successfully.")
+
+                    .volumeSize(convertToMB(volume.getMaxSize()))
+                    .usedSpace(convertToMB(newUsedSpace))
+                    .remainingSpace(convertToMB(remainingSpace))
+
+                    .usedPercentage(usedPercentage)
+                    .remainingPercentage(remainingPercentage)
+
                     .build();
 
         } catch (Exception ex) {
@@ -136,13 +177,17 @@ public class FileServiceImpl implements FileService {
         if (currentUser.getRole() != Role.ADMIN &&
                 !storedFile.getUploadedBy().getId().equals(currentUser.getId())) {
 
-            throw new RuntimeException("You are not authorized to download this file.");
+            throw new AccessDeniedException("You are not authorized to download this file.");
         }
 
         try {
 
-            File file = new File(storedFile.getStoragePath());
+            Path filePath = Paths.get(
+                    storageProperties.getRootPath(),
+                    storedFile.getStoragePath().replace("/", File.separator)
+            );
 
+            File file = filePath.toFile();
             if (!file.exists()) {
                 throw new RuntimeException("Physical file not found.");
             }
@@ -235,10 +280,15 @@ public class FileServiceImpl implements FileService {
         if (currentUser.getRole() != Role.ADMIN &&
                 !storedFile.getUploadedBy().getId().equals(currentUser.getId())) {
 
-            throw new RuntimeException("You are not authorized to delete this file.");
+            throw new AccessDeniedException("You are not authorized to delete this file.");
         }
 
-        File physicalFile = new File(storedFile.getStoragePath());
+        Path filePath = Paths.get(
+                storageProperties.getRootPath(),
+                storedFile.getStoragePath().replace("/", File.separator)
+        );
+
+        File physicalFile = filePath.toFile();
 
         if (physicalFile.exists()) {
 
@@ -260,5 +310,19 @@ public class FileServiceImpl implements FileService {
         return userRepository.findByUsername(username)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("User not found."));
+    }
+
+    private long calculateUsedSpace(Volume volume) {
+
+        List<StoredFile> files = storedFileRepository.findByVolume(volume);
+
+        return files.stream()
+                .mapToLong(StoredFile::getFileSize)
+                .sum();
+    }
+
+    private double convertToMB(long bytes) {
+
+        return Math.round((bytes / (1024.0 * 1024.0)) * 100.0) / 100.0;
     }
 }

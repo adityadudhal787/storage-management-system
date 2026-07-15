@@ -1,7 +1,10 @@
 package com.storage.management.dto.volume;
 
+import com.storage.management.enums.OperatingSystem;
 import com.storage.management.enums.VolumeStatus;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -22,4 +25,11 @@ public class CreateVolumeRequest {
     private String path;
 
     private VolumeStatus status;
+
+    @NotNull(message = "Volume size is required.")
+    @Positive(message = "Volume size must be greater than zero.")
+    private Long maxSize;
+
+    @NotNull(message = "Operating System is required.")
+    private OperatingSystem operatingSystem;
 }

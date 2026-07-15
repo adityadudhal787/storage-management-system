@@ -1,5 +1,6 @@
 package com.storage.management.entity;
 
+import com.storage.management.enums.OperatingSystem;
 import com.storage.management.enums.VolumeStatus;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
@@ -46,4 +47,11 @@ public class Volume {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private VolumeStatus status;
+
+    @Column(nullable = false)
+    private Long maxSize;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private OperatingSystem operatingSystem;
 }
