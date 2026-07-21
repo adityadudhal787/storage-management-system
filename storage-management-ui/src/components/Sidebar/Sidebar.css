@@ -1,0 +1,71 @@
+.sidebar {
+
+    width: 220px;
+
+    background: #2E3440;
+
+    color: white;
+
+    min-height: calc(100vh - 70px);
+
+    padding-top: 25px;
+
+}
+
+.sidebar ul {
+
+    list-style: none;
+
+    margin: 0;
+
+    padding: 0;
+
+}
+
+.sidebar li {
+
+    margin-bottom: 5px;
+
+}
+
+/* NavLink */
+
+.sidebar a {
+
+    display: block;
+
+    padding: 15px 25px;
+
+    color: white;
+
+    text-decoration: none;
+
+    font-size: 16px;
+
+    transition: all .3s;
+
+    border-left: 4px solid transparent;
+
+}
+
+/* Hover */
+
+.sidebar a:hover {
+
+    background: #3B4252;
+
+    border-left: 4px solid var(--primary-color);
+
+}
+
+/* Active Menu */
+
+.sidebar a.active {
+
+    background: var(--primary-color);
+
+    font-weight: 600;
+
+    border-left: 4px solid white;
+
+}

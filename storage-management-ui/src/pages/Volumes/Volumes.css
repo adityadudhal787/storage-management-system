@@ -1,0 +1,64 @@
+.volumes-page {
+
+    padding: 25px;
+
+}
+
+.page-header {
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    margin-bottom: 20px;
+
+}
+
+.create-btn {
+
+    background: var(--primary-color);
+
+    color: white;
+
+    border: none;
+
+    padding: 10px 18px;
+
+    border-radius: 6px;
+
+    cursor: pointer;
+
+    font-weight: 600;
+
+}
+
+.create-btn:hover {
+
+    background: var(--primary-hover);
+
+}
+
+.table-container {
+
+    background: white;
+
+    padding: 15px;
+
+    border-radius: 10px;
+
+    box-shadow: var(--shadow);
+
+    height: 500px;
+
+}
+.header-actions {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 15px;
+
+}

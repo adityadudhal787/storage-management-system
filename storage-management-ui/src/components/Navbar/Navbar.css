@@ -1,0 +1,97 @@
+.navbar{
+
+    height:70px;
+
+    background:white;
+
+    display:flex;
+
+    justify-content:space-between;
+
+    align-items:center;
+
+    padding:0 25px;
+
+    border-bottom:4px solid var(--primary-color);
+
+    box-shadow:var(--shadow);
+
+}
+
+/* Left */
+
+.navbar-left{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:15px;
+
+}
+
+.navbar-logo{
+
+    height:40px;
+
+    width:auto;
+
+}
+
+.navbar-title{
+
+    color:var(--primary-color);
+
+    font-size:22px;
+
+    font-weight:600;
+
+}
+
+/* Right */
+
+.navbar-right{
+
+    display:flex;
+
+    align-items:center;
+
+    gap:20px;
+
+}
+
+.navbar-user{
+
+    color:#222;
+
+    font-size:16px;
+
+    font-weight:600;
+
+}
+
+.logout-btn{
+
+    background:var(--primary-color);
+
+    color:white;
+
+    border:none;
+
+    padding:8px 18px;
+
+    border-radius:6px;
+
+    font-weight:600;
+
+    cursor:pointer;
+
+    transition:.3s;
+
+}
+
+.logout-btn:hover{
+
+    background:var(--primary-hover);
+
+}

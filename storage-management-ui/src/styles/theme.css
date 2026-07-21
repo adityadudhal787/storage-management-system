@@ -1,0 +1,36 @@
+:root{
+
+    /* Mazak Theme */
+
+    --primary-color:#FF5A00;
+    --primary-hover:#E64A00;
+    --primary-light:#FFF3EB;
+
+    --sidebar-bg:#1F2937;
+    --navbar-bg:#FF5A00;
+
+    --background:#F5F6F8;
+    --card:#FFFFFF;
+
+    --text:#222222;
+    --border:#E5E7EB;
+
+    --success:#28A745;
+    --danger:#DC3545;
+    --warning:#FFC107;
+    --info:#0D6EFD;
+
+    --radius:10px;
+
+    --shadow:
+        0px 4px 12px rgba(0,0,0,0.10);
+
+    --transition:0.3s;
+
+    --font-family:
+        "Segoe UI",
+        Tahoma,
+        Geneva,
+        Verdana,
+        sans-serif;
+}

@@ -1,0 +1,146 @@
+body {
+    background: var(--background);
+    margin: 0;
+    padding: 0;
+}
+
+/* ===========================
+   Login Page
+=========================== */
+
+.login-page{
+    min-height:100vh;
+    background:var(--background);
+}
+
+/* ===========================
+   Header
+=========================== */
+
+.login-header{
+
+    height:70px;
+
+    background:white;
+
+    display:flex;
+
+    align-items:center;
+
+    padding:0 30px;
+
+    border-bottom:4px solid var(--primary-color);
+
+    box-shadow:0 2px 8px rgba(0,0,0,0.08);
+
+}
+
+.mazak-logo{
+
+    height:40px;
+
+    width:auto;
+
+    object-fit:contain;
+
+}
+
+/* ===========================
+   Login Container
+=========================== */
+
+.login-container {
+
+    height: calc(100vh - 70px);
+
+    display:flex;
+
+    justify-content:center;
+
+    align-items:center;
+
+}
+
+/* ===========================
+   Login Card
+=========================== */
+
+.login-card {
+
+    width:350px;
+
+    background:var(--card);
+
+    padding:30px;
+
+    border-radius:var(--radius);
+
+    box-shadow:var(--shadow);
+
+    display:flex;
+
+    flex-direction:column;
+
+    gap:15px;
+
+    border-top:4px solid var(--primary-color);
+
+}
+
+.login-card h1 {
+
+    text-align:center;
+
+    color:var(--primary-color);
+
+    font-size:26px;
+
+    margin-bottom:10px;
+
+}
+
+.login-card input {
+
+    padding:12px;
+
+    font-size:16px;
+
+    border:1px solid var(--border);
+
+    border-radius:6px;
+
+    outline:none;
+
+}
+
+.login-card input:focus {
+
+    border-color:var(--primary-color);
+
+    box-shadow:0 0 0 3px rgba(255,90,0,0.15);
+
+}
+
+.login-card button {
+
+    padding:12px;
+
+    border:none;
+
+    background:var(--primary-color);
+
+    color:white;
+
+    font-size:16px;
+
+    font-weight:600;
+
+    border-radius:6px;
+
+}
+
+.login-card button:hover {
+
+    background:var(--primary-hover);
+
+}
