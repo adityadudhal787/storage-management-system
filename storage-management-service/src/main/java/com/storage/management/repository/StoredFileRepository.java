@@ -31,4 +31,9 @@ public interface StoredFileRepository extends JpaRepository<StoredFile, Long> {
     boolean existsByIdAndUploadedBy(Long id, User user);
 
     boolean existsByVolume(Volume volume);
+
+    List<StoredFile> findByVolumeAndOriginalFileNameStartingWith(
+            Volume volume,
+            String originalFileName);
+
 }

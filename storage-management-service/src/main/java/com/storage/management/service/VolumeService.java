@@ -9,6 +9,8 @@ public interface VolumeService {
 
     VolumeResponse createVolume(CreateVolumeRequest request);
 
+    VolumeResponse updateVolume(Long id, CreateVolumeRequest request);
+
     List<VolumeResponse> getAllVolumes();
 
     VolumeResponse getVolumeById(Long id);

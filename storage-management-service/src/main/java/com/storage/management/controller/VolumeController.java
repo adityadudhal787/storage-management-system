@@ -24,6 +24,13 @@ public class VolumeController {
     public VolumeResponse createVolume(@Valid @RequestBody CreateVolumeRequest request) {
         return volumeService.createVolume(request);
     }
+    @PutMapping("/{id}")
+    public VolumeResponse updateVolume(
+            @PathVariable Long id,
+            @Valid @RequestBody CreateVolumeRequest request) {
+
+        return volumeService.updateVolume(id, request);
+    }
 
     @GetMapping
     public List<VolumeResponse> getAllVolumes() {

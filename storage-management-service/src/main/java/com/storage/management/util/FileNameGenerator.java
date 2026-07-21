@@ -7,36 +7,38 @@ public class FileNameGenerator {
     private FileNameGenerator() {
     }
 
-    public static String generate(String originalFileName, Set<String> existingNames) {
+    public static String generate(String originalFileName,
+                                  Set<String> existingNames) {
 
         if (!existingNames.contains(originalFileName)) {
             return originalFileName;
         }
 
-        int dotIndex = originalFileName.lastIndexOf('.');
+        int dot = originalFileName.lastIndexOf('.');
 
-        String fileName;
+        String name;
         String extension;
 
-        if (dotIndex == -1) {
-            fileName = originalFileName;
+        if (dot == -1) {
+            name = originalFileName;
             extension = "";
         } else {
-            fileName = originalFileName.substring(0, dotIndex);
-            extension = originalFileName.substring(dotIndex);
+            name = originalFileName.substring(0, dot);
+            extension = originalFileName.substring(dot);
         }
 
-        int version = 1;
+        int count = 1;
 
         while (true) {
 
-            String candidate = fileName + "_v" + version + extension;
+            String candidate =
+                    name + "(" + count + ")" + extension;
 
             if (!existingNames.contains(candidate)) {
                 return candidate;
             }
 
-            version++;
+            count++;
         }
     }
 }

@@ -66,4 +66,14 @@ public class FileController {
                 .contentType(MediaType.parseMediaType(response.getContentType()))
                 .body(response.getFile());
     }
+
+    @DeleteMapping("/all-versions")
+    public ResponseEntity<String> deleteAllVersions(
+            @RequestParam Long volumeId,
+            @RequestParam String fileName) {
+
+        fileService.deleteAllVersions(volumeId, fileName);
+
+        return ResponseEntity.ok("All versions deleted successfully.");
+    }
 }

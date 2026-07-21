@@ -68,6 +68,44 @@ public class VolumeServiceImpl implements VolumeService {
 
         return VolumeMapper.toResponse(savedVolume);
     }
+    @Override
+    public VolumeResponse updateVolume(Long id, CreateVolumeRequest request) {
+
+        Volume volume = volumeRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Volume not found with id : " + id));
+
+        // Check duplicate name (only if changed)
+        if (!volume.getName().equals(request.getName())
+                && volumeRepository.existsByName(request.getName())) {
+
+            throw new ResourceAlreadyExistsException(
+                    "Volume name already exists.");
+        }
+
+        // Check duplicate path (only if changed)
+        if (!volume.getPath().equals(request.getPath())
+                && volumeRepository.existsByPath(request.getPath())) {
+
+            throw new ResourceAlreadyExistsException(
+                    "Volume path already exists.");
+        }
+
+        volume.setName(request.getName());
+        volume.setHost(request.getHost());
+        volume.setIpAddress(request.getIpAddress());
+        volume.setPath(request.getPath());
+        volume.setStatus(request.getStatus());
+
+        // Store in bytes (same logic as create)
+        volume.setMaxSize(request.getMaxSize() * 1024 * 1024);
+
+        volume.setOperatingSystem(request.getOperatingSystem());
+
+        Volume updatedVolume = volumeRepository.save(volume);
+
+        return VolumeMapper.toResponse(updatedVolume);
+    }
 
     @Override
     public List<VolumeResponse> getAllVolumes() {

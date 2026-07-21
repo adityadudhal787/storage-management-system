@@ -20,4 +20,7 @@ public interface FileService {
     void deleteFile(Long fileId);
 
     FileDownloadResponse downloadFile(Long fileId);
+
+    void deleteAllVersions(Long volumeId, String fileName);
+
 }
