@@ -23,4 +23,7 @@ public interface FileService {
 
     void deleteAllVersions(Long volumeId, String fileName);
 
+    FileUploadResponse copyFile(
+            Long fileId,
+            Long targetVolumeId);
 }

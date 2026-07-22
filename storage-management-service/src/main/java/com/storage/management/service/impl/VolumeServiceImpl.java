@@ -4,12 +4,15 @@ import com.storage.management.config.StorageProperties;
 import com.storage.management.dto.volume.CreateVolumeRequest;
 import com.storage.management.dto.volume.VolumeResponse;
 import com.storage.management.entity.Volume;
+import com.storage.management.exception.InsufficientStorageException;
 import com.storage.management.exception.ResourceAlreadyExistsException;
 import com.storage.management.exception.ResourceNotFoundException;
+import com.storage.management.exception.StorageCapacityExceededException;
 import com.storage.management.mapper.VolumeMapper;
 import com.storage.management.repository.StoredFileRepository;
 import com.storage.management.repository.VolumeRepository;
 import com.storage.management.service.VolumeService;
+import com.storage.management.service.storage.StorageSpaceService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -21,6 +24,8 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 public class VolumeServiceImpl implements VolumeService {
+
+    private final StorageSpaceService storageSpaceService;
 
     private final VolumeRepository volumeRepository;
 
@@ -37,6 +42,20 @@ public class VolumeServiceImpl implements VolumeService {
 
         if (volumeRepository.existsByPath(request.getPath())) {
             throw new ResourceAlreadyExistsException("Volume path already exists.");
+        }
+
+        long requestedBytes = request.getMaxSize() * 1024 * 1024;
+
+        long remainingReservable =
+                storageSpaceService.getRemainingReservableSpace();
+
+        if (requestedBytes > remainingReservable) {
+
+            throw new InsufficientStorageException(
+                    "Not enough storage available.",
+                    request.getMaxSize(),
+                    remainingReservable / (1024 * 1024)
+            );
         }
 
         Path folderPath = Paths.get(
@@ -56,18 +75,15 @@ public class VolumeServiceImpl implements VolumeService {
                 .ipAddress(request.getIpAddress())
                 .path(request.getPath())
                 .status(request.getStatus())
-
-                // User enters MB → store bytes in DB
-                .maxSize(request.getMaxSize() * 1024 * 1024)
-
+                .maxSize(requestedBytes)
                 .operatingSystem(request.getOperatingSystem())
-
                 .build();
 
         Volume savedVolume = volumeRepository.save(volume);
 
         return VolumeMapper.toResponse(savedVolume);
     }
+
     @Override
     public VolumeResponse updateVolume(Long id, CreateVolumeRequest request) {
 
@@ -75,7 +91,7 @@ public class VolumeServiceImpl implements VolumeService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Volume not found with id : " + id));
 
-        // Check duplicate name (only if changed)
+        // Duplicate Name
         if (!volume.getName().equals(request.getName())
                 && volumeRepository.existsByName(request.getName())) {
 
@@ -83,7 +99,7 @@ public class VolumeServiceImpl implements VolumeService {
                     "Volume name already exists.");
         }
 
-        // Check duplicate path (only if changed)
+        // Duplicate Path
         if (!volume.getPath().equals(request.getPath())
                 && volumeRepository.existsByPath(request.getPath())) {
 
@@ -91,15 +107,36 @@ public class VolumeServiceImpl implements VolumeService {
                     "Volume path already exists.");
         }
 
+        // Save old size BEFORE updating
+        long oldSize = volume.getMaxSize();
+
+        long newSize = request.getMaxSize() * 1024 * 1024;
+
+        // Only check when increasing volume size
+        if (newSize > oldSize) {
+
+            long extraRequired = newSize - oldSize;
+
+            long remainingReservable =
+                    storageSpaceService.getRemainingReservableSpace();
+
+            if (extraRequired > remainingReservable) {
+                throw new InsufficientStorageException(
+                        "Not enough storage available.",
+                        request.getMaxSize(),
+                        remainingReservable / (1024 * 1024)
+                );
+
+            }
+        }
+
+        // Update fields AFTER validation
         volume.setName(request.getName());
         volume.setHost(request.getHost());
         volume.setIpAddress(request.getIpAddress());
         volume.setPath(request.getPath());
         volume.setStatus(request.getStatus());
-
-        // Store in bytes (same logic as create)
-        volume.setMaxSize(request.getMaxSize() * 1024 * 1024);
-
+        volume.setMaxSize(newSize);
         volume.setOperatingSystem(request.getOperatingSystem());
 
         Volume updatedVolume = volumeRepository.save(volume);

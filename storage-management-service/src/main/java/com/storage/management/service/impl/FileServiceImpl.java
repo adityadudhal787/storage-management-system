@@ -8,7 +8,9 @@ import com.storage.management.entity.User;
 import com.storage.management.entity.Volume;
 import com.storage.management.enums.Role;
 import com.storage.management.enums.VolumeStatus;
+import com.storage.management.exception.InactiveVolumeException;
 import com.storage.management.exception.ResourceNotFoundException;
+import com.storage.management.exception.SameVolumeCopyException;
 import com.storage.management.exception.VolumeCapacityExceededException;
 import com.storage.management.mapper.FileMapper;
 import com.storage.management.repository.StoredFileRepository;
@@ -27,9 +29,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.storage.management.security.encryption.EncryptionService;
 
 import java.io.*;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
+import java.nio.file.*;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
@@ -39,7 +39,7 @@ import com.storage.management.enums.Role;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.nio.file.Files;
+
 @Service
 @RequiredArgsConstructor
 public class FileServiceImpl implements FileService {
@@ -533,5 +533,186 @@ public class FileServiceImpl implements FileService {
                 System.out.println("Deleted DB Record : " + storedFile.getOriginalFileName());
             }
         }
+    }
+    @Override
+    public FileUploadResponse copyFile(
+            Long fileId,
+            Long targetVolumeId) {
+
+        try{
+            StoredFile sourceFile = storedFileRepository.findById(fileId)
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "File not found with id : " + fileId));
+
+            System.out.println("1 - Source file found : " + sourceFile.getFileName());
+
+            Volume targetVolume = volumeRepository.findById(targetVolumeId)
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Target volume not found with id : " + targetVolumeId));
+
+            System.out.println("2 - Target volume found : " + targetVolume.getName());
+
+            if (sourceFile.getVolume().getId().equals(targetVolumeId)) {
+
+                throw new SameVolumeCopyException(
+                        "Source and target volume cannot be the same.");
+
+            }
+
+            System.out.println("3 - Source and target volumes are different");
+            if (targetVolume.getStatus() != VolumeStatus.ACTIVE) {
+
+                throw new InactiveVolumeException(
+                        "Target volume is inactive.");
+
+            }
+
+            System.out.println("4 - Target volume is ACTIVE");
+            long usedSpace = calculateUsedSpace(targetVolume);
+
+            System.out.println("5 - Used Space = " + usedSpace);
+
+            if (usedSpace + sourceFile.getFileSize() > targetVolume.getMaxSize()) {
+
+                System.out.println("6 - Target Volume Capacity Exceeded");
+
+                throw new VolumeCapacityExceededException(
+                        "Target volume capacity exceeded.",
+                        convertToMB(targetVolume.getMaxSize()),
+                        convertToMB(usedSpace),
+                        convertToMB(targetVolume.getMaxSize() - usedSpace),
+                        convertToMB(sourceFile.getFileSize())
+                );
+            }
+
+            System.out.println("7 - Capacity Validation Passed");
+
+            String storedFileName = generateUniqueStoredFileName(
+                    targetVolume,
+                    sourceFile.getOriginalFileName());
+
+            System.out.println("8 - Generated File Name : " + storedFileName);
+            Path sourcePath = Paths.get(
+                    storageProperties.getRootPath(),
+                    sourceFile.getStoragePath());
+
+            System.out.println("9 - Source Path : " + sourcePath);
+
+            Path targetFolder = Paths.get(
+                    storageProperties.getRootPath(),
+                    targetVolume.getPath());
+
+            Files.createDirectories(targetFolder);
+
+            System.out.println("10 - Target Folder : " + targetFolder);
+
+            Path destinationPath =
+                    targetFolder.resolve(storedFileName);
+
+            System.out.println("11 - Destination Path : " + destinationPath);
+
+            Files.copy(
+                    sourcePath,
+                    destinationPath,
+                    StandardCopyOption.REPLACE_EXISTING
+            );
+
+            System.out.println("12 - Physical file copied successfully");
+
+            User currentUser = getCurrentUser();
+
+            System.out.println("13 - Current User : " + currentUser.getUsername());
+            StoredFile copiedFile = StoredFile.builder()
+
+                    .fileName(storedFileName)
+
+                    .originalFileName(
+                            storedFileName.replace(".enc", "")
+                    )
+
+                    .contentType(sourceFile.getContentType())
+
+                    .fileSize(sourceFile.getFileSize())
+
+                    .checksum(sourceFile.getChecksum())
+
+                    .storagePath(
+                            targetVolume.getPath()
+                                    + "/"
+                                    + storedFileName
+                    )
+
+                    .uploadedAt(LocalDateTime.now())
+
+                    .downloadCount(0L)
+
+                    .volume(targetVolume)
+
+                    .uploadedBy(currentUser)
+
+                    .build();
+
+            StoredFile savedFile =
+                    storedFileRepository.save(copiedFile);
+
+            System.out.println("14 - Database record saved");
+
+            return FileUploadResponse.builder()
+
+                    .fileId(savedFile.getId())
+
+                    .fileName(savedFile.getOriginalFileName())
+
+                    .checksum(savedFile.getChecksum())
+
+                    .message("File copied successfully.")
+
+                    .build();
+
+        }catch (SameVolumeCopyException |
+                InactiveVolumeException |
+                VolumeCapacityExceededException e) {
+
+            throw e;
+
+        } catch (Exception e) {
+
+            e.printStackTrace();
+
+            throw new RuntimeException("File copy failed.", e);
+
+        }
+    }
+
+    private String generateUniqueStoredFileName(
+            Volume volume,
+            String originalFileName) {
+
+        List<StoredFile> existingFiles =
+                storedFileRepository.findByVolume(volume);
+
+        Set<String> existingNames = existingFiles.stream()
+                .map(file -> {
+
+                    String storedName = file.getFileName();
+
+                    if (storedName.endsWith(".enc")) {
+                        storedName = storedName.substring(
+                                0,
+                                storedName.length() - 4);
+                    }
+
+                    return storedName;
+
+                })
+                .collect(Collectors.toSet());
+
+        System.out.println("Existing File Names : " + existingNames);
+
+        return FileNameGenerator.generate(
+                originalFileName,
+                existingNames) + ".enc";
     }
 }

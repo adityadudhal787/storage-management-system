@@ -1,5 +1,6 @@
 package com.storage.management.controller;
 
+import com.storage.management.dto.file.CopyFileRequest;
 import com.storage.management.dto.file.FileDownloadResponse;
 import com.storage.management.dto.file.FileResponse;
 import com.storage.management.dto.file.FileUploadResponse;
@@ -76,4 +77,17 @@ public class FileController {
 
         return ResponseEntity.ok("All versions deleted successfully.");
     }
+    @PostMapping("/{fileId}/copy")
+    public FileUploadResponse copyFile(
+
+            @PathVariable Long fileId,
+
+            @RequestBody CopyFileRequest request) {
+
+        return fileService.copyFile(
+                fileId,
+                request.getTargetVolumeId());
+
+    }
+
 }

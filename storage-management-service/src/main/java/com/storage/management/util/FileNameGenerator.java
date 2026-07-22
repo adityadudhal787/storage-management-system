@@ -32,7 +32,7 @@ public class FileNameGenerator {
         while (true) {
 
             String candidate =
-                    name + "(" + count + ")" + extension;
+                    name + " (" + count + ")" + extension;
 
             if (!existingNames.contains(candidate)) {
                 return candidate;
