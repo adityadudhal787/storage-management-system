@@ -88,7 +88,7 @@ function Volumes() {
 
             const response = await getAllVolumes();
 
-            console.log(response);
+            console.table(response);
 
             setVolumes(response);
 
@@ -416,6 +416,26 @@ const handleCreateVolume = async () => {
 
 }
 ,
+{
+    field: "availableSize",
+    headerName: "Available Size",
+    flex: 1,
+
+    renderCell: (params) => {
+
+        const size = params.value;
+
+        if (size >= 1024) {
+
+            return (size / 1024).toFixed(2) + " GB";
+
+        }
+
+        return size + " MB";
+
+    }
+
+},
 
     {
         field: "operatingSystem",

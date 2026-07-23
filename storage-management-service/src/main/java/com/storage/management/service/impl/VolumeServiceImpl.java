@@ -149,10 +149,31 @@ public class VolumeServiceImpl implements VolumeService {
 
         return volumeRepository.findAll()
                 .stream()
-                .map(VolumeMapper::toResponse)
+                .map(volume -> {
+
+                    Long usedSpace =
+                            storedFileRepository.getUsedSpaceByVolume(volume);
+
+                    Long availableSpace =
+                            volume.getMaxSize() - usedSpace;
+
+                    return VolumeResponse.builder()
+                            .id(volume.getId())
+                            .name(volume.getName())
+                            .host(volume.getHost())
+                            .ipAddress(volume.getIpAddress())
+                            .path(volume.getPath())
+                            .status(volume.getStatus())
+                            .maxSize(volume.getMaxSize() / (1024 * 1024))
+                            .availableSize(availableSpace / (1024 * 1024))
+                            .operatingSystem(volume.getOperatingSystem())
+                            .createdAt(volume.getCreatedAt())
+                            .build();
+
+                })
                 .toList();
     }
-
+    
     @Override
     public VolumeResponse getVolumeById(Long id) {
 

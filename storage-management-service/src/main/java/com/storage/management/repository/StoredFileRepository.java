@@ -4,6 +4,8 @@ import com.storage.management.entity.StoredFile;
 import com.storage.management.entity.User;
 import com.storage.management.entity.Volume;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -35,5 +37,10 @@ public interface StoredFileRepository extends JpaRepository<StoredFile, Long> {
     List<StoredFile> findByVolumeAndOriginalFileNameStartingWith(
             Volume volume,
             String originalFileName);
-
+    @Query("""
+       SELECT COALESCE(SUM(f.fileSize),0)
+       FROM StoredFile f
+       WHERE f.volume = :volume
+       """)
+    Long getUsedSpaceByVolume(@Param("volume") Volume volume);
 }

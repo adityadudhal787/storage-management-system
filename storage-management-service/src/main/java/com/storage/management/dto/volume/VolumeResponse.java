@@ -29,5 +29,7 @@ public class VolumeResponse {
 
     private Long maxSize;
 
+    private Long availableSize;
+
     private OperatingSystem operatingSystem;
 }
