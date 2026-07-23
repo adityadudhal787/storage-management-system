@@ -68,3 +68,27 @@ export const downloadFile = async (id) => {
     return response;
 
 };
+
+export const copyFile = async (fileId, targetVolumeId) => {
+
+    const token = localStorage.getItem("accessToken");
+
+    const response = await axios.post(
+
+        `${API_BASE_URL}/v1/files/${fileId}/copy`,
+
+        {
+            targetVolumeId: targetVolumeId
+        },
+
+        {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        }
+
+    );
+
+    return response.data;
+
+};

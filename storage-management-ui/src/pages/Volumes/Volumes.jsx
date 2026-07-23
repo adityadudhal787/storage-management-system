@@ -258,8 +258,7 @@ const confirmDelete = async () => {
     }
 
 };
-
-   const handleCreateVolume = async () => {
+const handleCreateVolume = async () => {
 
     try {
 
@@ -269,46 +268,34 @@ const confirmDelete = async () => {
 
         setLoading(true);
 
-       if (isEditMode) {
+        if (isEditMode) {
 
-    await updateVolume(selectedVolumeId, formData);
+            await updateVolume(selectedVolumeId, formData);
 
-    setSnackbar({
+            setSnackbar({
+                open: true,
+                message: "Volume Updated Successfully",
+                severity: "success"
+            });
 
-        open: true,
+        } else {
 
-        message: "Volume Updated Successfully",
+            await createVolume(formData);
 
-        severity: "success"
+            setSnackbar({
+                open: true,
+                message: "Volume Created Successfully",
+                severity: "success"
+            });
 
-    });
-
-} else {
-
-    await createVolume(formData);
-
-    setSnackbar({
-
-        open: true,
-
-        message: "Volume Created Successfully",
-
-        severity: "success"
-
-    });
-
-}
-
-        setSnackbar({
-            open: true,
-            message: "Volume Created Successfully",
-            severity: "success"
-        });
+        }
 
         setOpen(false);
 
         await loadVolumes();
+
         resetForm();
+
         setFormData({
             name: "",
             host: "",
@@ -323,11 +310,33 @@ const confirmDelete = async () => {
 
         console.error(error);
 
+        let message = "Volume operation failed.";
+
+        if (error.response?.data) {
+
+            const data = error.response.data;
+
+            if (
+                data.requestedSizeMB !== undefined &&
+                data.remainingReservableMB !== undefined
+            ) {
+
+                message =
+                    `${data.message}\n\n` +
+                    `Requested Size : ${data.requestedSizeMB} MB\n` +
+                    `Remaining Reservable : ${data.remainingReservableMB} MB`;
+
+            } else if (data.message) {
+
+                message = data.message;
+
+            }
+
+        }
+
         setSnackbar({
             open: true,
-            message:
-                error.response?.data?.message ||
-                "Failed to create volume",
+            message,
             severity: "error"
         });
 
@@ -338,6 +347,7 @@ const confirmDelete = async () => {
     }
 
 };
+
     const columns = [
 
     {
@@ -878,17 +888,13 @@ backgroundColor:"#FF5A00"
 
 >
 
-    <Alert
-
-        severity={snackbar.severity}
-
-        variant="filled"
-
-    >
-
-        {snackbar.message}
-
-    </Alert>
+  <Alert
+    severity={snackbar.severity}
+    variant="filled"
+    sx={{ whiteSpace: "pre-line" }}
+>
+    {snackbar.message}
+</Alert>
 
 </Snackbar>
 

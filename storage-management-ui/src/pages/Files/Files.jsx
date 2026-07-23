@@ -3,10 +3,15 @@ import { useEffect, useState } from "react";
 import {
     getAllFiles,
     deleteFile,
-    downloadFile
+    downloadFile,
+    copyFile
 } from "../../services/fileService";
 
+import { getAllVolumes } from "../../services/volumeService";
+
 import { DataGrid } from "@mui/x-data-grid";
+
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 
 import TextField from "@mui/material/TextField";
 import Button from "@mui/material/Button";
@@ -23,6 +28,12 @@ import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
+
+import FormControl from "@mui/material/FormControl";
+import InputLabel from "@mui/material/InputLabel";
+import Select from "@mui/material/Select";
+import MenuItem from "@mui/material/MenuItem";
+import Typography from "@mui/material/Typography";
 
 import "./Files.css";
 
@@ -43,6 +54,14 @@ function Files() {
     const [processingId, setProcessingId] = useState(null);
 
     const [loading, setLoading] = useState(false);
+
+    const [copyOpen, setCopyOpen] = useState(false);
+
+const [selectedCopyFile, setSelectedCopyFile] = useState(null);
+
+const [targetVolumeId, setTargetVolumeId] = useState("");
+
+const [volumes, setVolumes] = useState([]);
 
     const [snackbar, setSnackbar] = useState({
 
@@ -174,6 +193,102 @@ const handleDeleteConfirm = async () => {
 
 };
 
+const handleCopyClick = async (file) => {
+
+    try {
+
+        const allVolumes = await getAllVolumes();
+
+        const activeVolumes = allVolumes.filter(
+
+            volume =>
+                volume.status === "ACTIVE" &&
+                volume.name !== file.volumeName
+
+        );
+
+        setVolumes(activeVolumes);
+
+       setSelectedCopyFile(file);
+
+        setTargetVolumeId("");
+
+        setCopyOpen(true);
+
+    } catch (error) {
+
+        console.error(error);
+
+        setSnackbar({
+
+            open: true,
+
+            message: "Failed to load volumes.",
+
+            severity: "error"
+
+        });
+
+    }
+
+};
+const handleCopy = async () => {
+
+    try {
+
+        setProcessingId(copyFile.id);
+
+        const response = await copyFile(
+
+           selectedCopyFile.id,
+
+            targetVolumeId
+
+        );
+
+        setCopyOpen(false);
+
+        setTargetVolumeId("");
+
+       setSelectedCopyFile(null);
+
+        await loadFiles();
+
+        setSnackbar({
+
+            open: true,
+
+            message: response.message,
+
+            severity: "success"
+
+        });
+
+    } catch (error) {
+
+        console.error(error);
+
+        setSnackbar({
+
+            open: true,
+
+            message:
+                error.response?.data?.message ||
+                "File copy failed.",
+
+            severity: "error"
+
+        });
+
+    } finally {
+
+        setProcessingId(null);
+
+    }
+
+};
+
+
 const handleDeleteClick = (file) => {
 
     setSelectedFile(file);
@@ -269,7 +384,7 @@ const handleDeleteClick = (file) => {
     headerName: "Actions",
     sortable: false,
     filterable: false,
-    width: 150,
+    width: 210,
 
    renderCell: (params) => (
 
@@ -291,6 +406,15 @@ const handleDeleteClick = (file) => {
         >
             <DownloadIcon />
         </IconButton>
+
+        <IconButton
+    color="secondary"
+    disabled={processingId === params.row.id}
+    onClick={() => handleCopyClick(params.row)}
+    title="Copy File"
+>
+    <ContentCopyIcon />
+</IconButton>
 
         <IconButton
             color="error"
@@ -438,6 +562,76 @@ const handleDeleteClick = (file) => {
             onClick={handleDeleteConfirm}
         >
             Delete
+        </Button>
+
+    </DialogActions>
+
+</Dialog>
+
+<Dialog
+    open={copyOpen}
+    onClose={() => setCopyOpen(false)}
+    fullWidth
+    maxWidth="sm"
+>
+    <DialogTitle>
+        Copy File
+    </DialogTitle>
+
+    <DialogContent>
+
+        <Typography sx={{ mb: 2 }}>
+
+            <strong>File :</strong> {selectedCopyFile?.originalFileName ||selectedCopyFile?.fileName }
+
+        </Typography>
+
+        <FormControl fullWidth>
+
+            <InputLabel>
+                Target Volume
+            </InputLabel>
+
+            <Select
+                value={targetVolumeId}
+                label="Target Volume"
+                onChange={(e) =>
+                    setTargetVolumeId(e.target.value)
+                }
+            >
+
+                {volumes.map((volume) => (
+
+                    <MenuItem
+                        key={volume.id}
+                        value={volume.id}
+                    >
+                        {volume.name}
+                    </MenuItem>
+
+                ))}
+
+            </Select>
+
+        </FormControl>
+
+    </DialogContent>
+
+    <DialogActions>
+
+        <Button
+            onClick={() => setCopyOpen(false)}
+        >
+            Cancel
+        </Button>
+
+        <Button
+            variant="contained"
+            color="primary"
+            disabled={!targetVolumeId}
+            onClick={handleCopy}
+        >
+            Copy
         </Button>
 
     </DialogActions>
