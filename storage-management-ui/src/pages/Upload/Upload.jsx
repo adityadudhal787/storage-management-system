@@ -26,7 +26,7 @@ function Upload() {
     useEffect(() => {
 
         loadVolumes();
-
+ 
     }, []);
 
     const loadVolumes = async () => {
@@ -117,102 +117,112 @@ console.log("Selected =", selectedVolume);
 
     return (
 
-        <div className="upload-page">
+    <div className="upload-page">
 
-            <div className="page-header">
+        <div className="page-header">
 
-                <h1>Upload Files</h1>
-
-            </div>
-
-            <div className="upload-container">
-
-                <Typography
-    variant="subtitle1"
-    sx={{
-        fontWeight: 600,
-        mb: 2
-    }}
->
-    Destination Volume
-</Typography>
-
-<div
-    style={{
-        display: "flex",
-        justifyContent: "center",
-        marginBottom: "30px"
-    }}
-><FormControl
-    sx={{
-        width: 420,
-        mb: 4
-    }}
->
-
-    <InputLabel>
-        Select Volume
-    </InputLabel>
-
-    <Select
-        value={selectedVolume || ""}
-        label="Select Volume"
-        onChange={(e) => setSelectedVolume(e.target.value)}
-    >
-
-        {volumes.map((volume) => (
-
-            <MenuItem
-                key={volume.id}
-                value={volume.id}
-            >
-                {volume.name}
-            </MenuItem>
-
-        ))}
-
-    </Select>
-
-</FormControl>
-
-</div>
-
-<Alert
-    severity="info"
-    sx={{
-        mb: 2,
-        display: selectedVolume ? "none" : "flex"
-    }}
->
-    Please select a destination volume before uploading files.
-</Alert>
-
-<div
-    style={{
-        display: "flex",
-        justifyContent: "center",
-        pointerEvents: selectedVolume ? "auto" : "none",
-        opacity: selectedVolume ? 1 : 0.5
-    }}
->
-
-    <Dashboard
-        uppy={uppy}
-        proudlyDisplayPoweredByUppy={false}
-        height={500}
-        width="900px"
-    />
-</div>
-        <p>
-             Drag & Drop files here or browse files to upload.
-        </p>
-             
-
-            </div>
+            
 
         </div>
 
-    );
+        <div className="upload-container">
+
+            <Typography
+                variant="h5"
+                sx={{
+                    fontWeight: 700,
+                    color: "#FF5A00",
+                    mb: 3
+                }}
+            >
+                Upload Files
+            </Typography>
+
+            <Typography
+                variant="subtitle1"
+                sx={{
+                    fontWeight: 600,
+                    mb: 2
+                }}
+            >
+                Destination Volume
+            </Typography>
+
+            <div className="volume-selector">
+
+                <FormControl sx={{ width: 420 }}>
+
+                    <InputLabel>Select Volume</InputLabel>
+
+                    <Select
+                        value={selectedVolume || ""}
+                        label="Select Volume"
+                        onChange={(e) => setSelectedVolume(e.target.value)}
+                    >
+
+                        {volumes.map((volume) => (
+
+                            <MenuItem
+                                key={volume.id}
+                                value={volume.id}
+                            >
+                                {volume.name}
+                            </MenuItem>
+
+                        ))}
+
+                    </Select>
+
+                </FormControl>
+
+            </div>
+
+            <Alert
+                severity="info"
+                sx={{
+                    mb: 3,
+                    display: selectedVolume ? "none" : "flex"
+                }}
+            >
+                Please select a destination volume before uploading files.
+            </Alert>
+
+            <div
+                className="upload-dashboard-wrapper"
+                style={{
+                    pointerEvents: selectedVolume ? "auto" : "none",
+                    opacity: selectedVolume ? 1 : 0.55
+                }}
+            >
+
+                <Dashboard
+    uppy={uppy}
+    proudlyDisplayPoweredByUppy={false}
+    height={320}
+    width="850px"
+/>
+
+            </div>
+
+            <Typography
+                variant="body2"
+                sx={{
+                    mt: 3,
+                    color: "#666"
+                }}
+            >
+                📂 Drag & Drop files anywhere inside the upload area
+                <br />
+                or click <strong>Browse Files</strong> to select files from your computer.
+                <br /><br />
+                Maximum 20 files can be uploaded in one session.
+            </Typography>
+
+        </div>
+
+    </div>
+
+);
 
 }
 
