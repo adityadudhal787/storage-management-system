@@ -3,6 +3,7 @@ import "./Login.css";
 import { login } from "../../services/authService";
 import mazakLogo from "../../assets/logo/mazak_logo.png";
 import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 
 function Login() {
 
@@ -13,40 +14,51 @@ function Login() {
 
     const handleLogin = async () => {
 
-        try {
+    try {
 
-            const response = await login(username, password);
+        const response = await login(username, password);
 
-            console.log(response);
+        console.log(response);
 
-            localStorage.setItem(
-                "accessToken",
-                response.data.accessToken
-            );
+        localStorage.setItem(
+            "accessToken",
+            response.data.accessToken
+        );
 
-            localStorage.setItem(
-                "username",
-                response.data.username
-            );
+        localStorage.setItem(
+            "username",
+            response.data.username
+        );
 
-            localStorage.setItem(
-                "role",
-                response.data.role
-            );
-            
-            navigate("/dashboard");
+        localStorage.setItem(
+            "role",
+            response.data.role
+        );
 
-            alert("Login Successful");
+        toast.success("Login Successful");
+        setTimeout(() => {
 
-        } catch (error) {
+    navigate("/dashboard");
 
-            console.error(error);
+}, 1000);
 
-            alert("Invalid Username or Password");
+        navigate("/dashboard");
 
-        }
+    } catch (error) {
 
-    };
+        console.error(error);
+
+toast.error(
+
+    error.response?.data?.message ||
+
+    "Invalid Username or Password"
+
+);
+
+    }
+
+};
 
     return (
 

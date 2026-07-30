@@ -6,6 +6,8 @@ import { DataGrid } from "@mui/x-data-grid";
 
 import "./Volumes.css";
 
+import { toast } from "react-toastify";
+
 import Chip from "@mui/material/Chip";
 import IconButton from "@mui/material/IconButton";
 import TextField from "@mui/material/TextField";
@@ -29,8 +31,6 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContentText from "@mui/material/DialogContentText";
 
-import Snackbar from "@mui/material/Snackbar";
-import Alert from "@mui/material/Alert";
 
 function Volumes() {
 
@@ -66,15 +66,7 @@ function Volumes() {
     operatingSystem: "WINDOWS"
 
 });
-    const [snackbar, setSnackbar] = useState({
-
-    open: false,
-
-    message: "",
-
-    severity: "success"
-
-});
+    
 
     useEffect(() => {
 
@@ -217,15 +209,8 @@ const confirmDelete = async () => {
 
         await deleteVolume(volumeToDelete.id);
 
-        setSnackbar({
+       toast.success("Volume Deleted Successfully");
 
-            open: true,
-
-            message: "Volume Deleted Successfully",
-
-            severity: "success"
-
-        });
 
         setDeleteDialogOpen(false);
 
@@ -237,17 +222,10 @@ const confirmDelete = async () => {
 
     catch (error) {
 
-        setSnackbar({
-
-            open: true,
-
-            message:
-                error.response?.data?.message ||
-                "Failed to delete volume",
-
-            severity: "error"
-
-        });
+        toast.error(
+    error.response?.data?.message ||
+    "Failed to delete volume"
+);
 
     }
 
@@ -272,21 +250,13 @@ const handleCreateVolume = async () => {
 
             await updateVolume(selectedVolumeId, formData);
 
-            setSnackbar({
-                open: true,
-                message: "Volume Updated Successfully",
-                severity: "success"
-            });
+           toast.success("Volume Updated Successfully");
 
         } else {
 
             await createVolume(formData);
 
-            setSnackbar({
-                open: true,
-                message: "Volume Created Successfully",
-                severity: "success"
-            });
+           toast.success("Volume Created Successfully");
 
         }
 
@@ -334,11 +304,7 @@ const handleCreateVolume = async () => {
 
         }
 
-        setSnackbar({
-            open: true,
-            message,
-            severity: "error"
-        });
+       toast.error(message);
 
     } finally {
 
@@ -880,43 +846,7 @@ backgroundColor:"#FF5A00"
 </Dialog>
 
 
-<Snackbar
 
-    open={snackbar.open}
-
-    autoHideDuration={3000}
-
-    onClose={() =>
-
-        setSnackbar({
-
-            ...snackbar,
-
-            open: false
-
-        })
-
-    }
-
-    anchorOrigin={{
-
-        vertical: "top",
-
-        horizontal: "right"
-
-    }}
-
->
-
-  <Alert
-    severity={snackbar.severity}
-    variant="filled"
-    sx={{ whiteSpace: "pre-line" }}
->
-    {snackbar.message}
-</Alert>
-
-</Snackbar>
 
 </div>
 

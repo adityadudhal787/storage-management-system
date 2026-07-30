@@ -4,7 +4,12 @@ import {
     getAllFiles,
     deleteFile,
     downloadFile,
-    copyFile
+     deleteAllVersions,
+    copyFile,
+    getVersionHistory,
+    getFilesByVolume,
+    deleteVersion,
+    copyVersion
 } from "../../services/fileService";
 
 import { getAllVolumes } from "../../services/volumeService";
@@ -21,8 +26,7 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import DownloadIcon from "@mui/icons-material/Download";
 import DeleteIcon from "@mui/icons-material/Delete";
 
-import Snackbar from "@mui/material/Snackbar";
-import Alert from "@mui/material/Alert";
+import { toast } from "react-toastify";
 
 import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
@@ -34,6 +38,10 @@ import InputLabel from "@mui/material/InputLabel";
 import Select from "@mui/material/Select";
 import MenuItem from "@mui/material/MenuItem";
 import Typography from "@mui/material/Typography";
+import HistoryIcon from "@mui/icons-material/History";
+
+import Box from "@mui/material/Box";
+import Chip from "@mui/material/Chip";
 
 import "./Files.css";
 
@@ -57,27 +65,108 @@ function Files() {
 
     const [copyOpen, setCopyOpen] = useState(false);
 
+    const [versionOpen, setVersionOpen] = useState(false);
+
+    const [copyVersionOpen, setCopyVersionOpen] = useState(false);
+
+const [selectedCopyVersion, setSelectedCopyVersion] = useState(null);
+    
+const [versions, setVersions] = useState([]);
+
+const [selectedVersionFile, setSelectedVersionFile] = useState(null);
+
 const [selectedCopyFile, setSelectedCopyFile] = useState(null);
 
 const [targetVolumeId, setTargetVolumeId] = useState("");
 
 const [volumes, setVolumes] = useState([]);
 
-    const [snackbar, setSnackbar] = useState({
-
-    open: false,
-
-    message: "",
-
-    severity: "success"
-
-});
 
     useEffect(() => {
 
         loadFiles();
 
     }, []);
+
+const handleVersionHistory = async (file) => {
+
+    try {
+
+        const response = await getVersionHistory(file.id);
+
+        setVersions(response);
+
+        setSelectedVersionFile(file);
+
+        setVersionOpen(true);
+
+    } catch (error) {
+
+        console.error(error);
+
+        toast.error("Failed to load history.");
+
+    }
+
+};
+
+
+const handleVersionDownload = async (version) => {
+
+    try {
+
+        const response = await downloadFile(version.id);
+
+        const url = window.URL.createObjectURL(
+            new Blob([response.data])
+        );
+
+        const link = document.createElement("a");
+
+        link.href = url;
+
+        // Build filename like Google Drive
+        const originalName = version.originalFileName;
+
+        const lastDot = originalName.lastIndexOf(".");
+
+        let fileName;
+
+        if (lastDot !== -1) {
+
+            const name = originalName.substring(0, lastDot);
+
+            const extension = originalName.substring(lastDot);
+
+            fileName =
+                `${name} (Version ${version.version})${extension}`;
+
+        } else {
+
+            fileName =
+                `${originalName} (Version ${version.version})`;
+
+        }
+
+        link.download = fileName;
+
+        document.body.appendChild(link);
+
+        link.click();
+
+        document.body.removeChild(link);
+
+        window.URL.revokeObjectURL(url);
+
+    } catch (error) {
+
+        console.error(error);
+
+        toast.error("Failed to download version.");
+
+    }
+
+};
 
  const loadFiles = async () => {
 
@@ -116,21 +205,13 @@ const handleDeleteConfirm = async () => {
 
     try {
 
-        await deleteFile(selectedFile.id);
+        await deleteAllVersions(selectedFile.fileGroupId);
 
         setDeleteOpen(false);
 
         setSelectedFile(null);
 
-        setSnackbar({
-
-            open: true,
-
-            message: "File deleted successfully.",
-
-            severity: "success"
-
-        });
+        toast.success("File deleted successfully.");
 
         loadFiles();
 
@@ -140,17 +221,10 @@ const handleDeleteConfirm = async () => {
 
         console.error(error);
 
-        setSnackbar({
-
-            open: true,
-
-            message:
-                error.response?.data?.message ||
-                "Failed to delete file.",
-
-            severity: "error"
-
-        });
+        toast.error(
+            error.response?.data?.message ||
+            "Failed to delete file."
+        );
 
     }
 
@@ -193,23 +267,126 @@ const handleDeleteConfirm = async () => {
 
 };
 
-const handleCopyClick = async (file) => {
+const handleDeleteVersion = async (version) => {
+
+    try {
+
+        await deleteVersion(version.id);
+
+        toast.success("Version deleted successfully.");
+
+        // Refresh the main file list
+        await loadFiles();
+
+        try {
+
+            // Reload files from the same volume
+            const refreshedFiles =
+                await getFilesByVolume(selectedVersionFile.volumeId);
+
+            // Find the latest version of the same logical file
+            const latestFile = refreshedFiles.find(
+                file =>
+                    file.originalFileName === selectedVersionFile.originalFileName &&
+                    file.latest === true
+            );
+
+            // No file left -> close dialog
+            if (!latestFile) {
+
+                setVersionOpen(false);
+                setVersions([]);
+                return;
+
+            }
+
+            // Update selected file to the new latest version
+            setSelectedVersionFile(latestFile);
+
+            // Load remaining version history
+            const response =
+                await getVersionHistory(latestFile.id);
+
+            setVersions(response);
+
+        } catch (err) {
+
+            if (err.response?.status === 404) {
+
+                setVersionOpen(false);
+                setVersions([]);
+
+            } else {
+
+                throw err;
+
+            }
+
+        }
+
+    } catch (error) {
+
+        console.error(error);
+
+        toast.error(
+            error.response?.data?.message ||
+            "Failed to delete version."
+        );
+
+    }
+
+};
+
+const handleCopyVersionConfirm = async () => {
+
+    try {
+
+        const response = await copyVersion(
+
+            selectedCopyVersion.id,
+
+            targetVolumeId
+
+        );
+
+        toast.success(response.message);
+
+        setCopyOpen(false);
+
+        setSelectedCopyVersion(null);
+
+        setTargetVolumeId("");
+
+        loadFiles();
+
+    } catch (error) {
+
+        console.error(error);
+
+        toast.error(
+            error.response?.data?.message ||
+            "Version copy failed."
+        );
+
+    }
+
+};
+
+const handleCopyVersion = async (version) => {
 
     try {
 
         const allVolumes = await getAllVolumes();
 
         const activeVolumes = allVolumes.filter(
-
-            volume =>
-                volume.status === "ACTIVE" &&
-                volume.name !== file.volumeName
-
+            volume => volume.status === "ACTIVE"
         );
 
         setVolumes(activeVolumes);
 
-       setSelectedCopyFile(file);
+        setSelectedCopyVersion(version);
+
+        setSelectedCopyFile(null);
 
         setTargetVolumeId("");
 
@@ -219,19 +396,46 @@ const handleCopyClick = async (file) => {
 
         console.error(error);
 
-        setSnackbar({
-
-            open: true,
-
-            message: "Failed to load volumes.",
-
-            severity: "error"
-
-        });
+        toast.error("Failed to load volumes.");
 
     }
 
 };
+
+const handleCopyClick = async (file) => {
+
+    try {
+
+        const allVolumes = await getAllVolumes();
+
+        const activeVolumes = allVolumes.filter(
+            volume =>
+                volume.status === "ACTIVE" &&
+                volume.name !== file.volumeName
+        );
+
+        setVolumes(activeVolumes);
+
+        setSelectedCopyFile(file);
+
+        setSelectedCopyVersion(null);
+
+        setTargetVolumeId("");
+
+        setCopyOpen(true);
+
+    } catch (error) {
+
+        console.error(error);
+
+        toast.error("Failed to load volumes.");
+
+    }
+
+};
+
+
+
 const handleCopy = async () => {
 
     try {
@@ -253,32 +457,16 @@ const handleCopy = async () => {
        setSelectedCopyFile(null);
 
         await loadFiles();
-
-        setSnackbar({
-
-            open: true,
-
-            message: response.message,
-
-            severity: "success"
-
-        });
+toast.success(response.message);
 
     } catch (error) {
 
         console.error(error);
 
-        setSnackbar({
-
-            open: true,
-
-            message:
-                error.response?.data?.message ||
-                "File copy failed.",
-
-            severity: "error"
-
-        });
+       toast.error(
+    error.response?.data?.message ||
+    "File copy failed."
+);
 
     } finally {
 
@@ -384,7 +572,7 @@ const handleDeleteClick = (file) => {
     headerName: "Actions",
     sortable: false,
     filterable: false,
-    width: 210,
+    width: 240,
 
    renderCell: (params) => (
 
@@ -406,6 +594,15 @@ const handleDeleteClick = (file) => {
         >
             <DownloadIcon />
         </IconButton>
+
+        <IconButton
+    color="info"
+    onClick={() => handleVersionHistory(params.row)}
+    title="Version History"
+>
+    <HistoryIcon />
+</IconButton>
+
 
         <IconButton
     color="secondary"
@@ -626,41 +823,135 @@ const handleDeleteClick = (file) => {
         </Button>
 
         <Button
-            variant="contained"
-            color="primary"
-            disabled={!targetVolumeId}
-            onClick={handleCopy}
+    variant="contained"
+    color="primary"
+    disabled={!targetVolumeId}
+    onClick={() => {
+
+        if (selectedCopyVersion) {
+
+            handleCopyVersionConfirm();
+
+        } else {
+
+            handleCopy();
+
+        }
+
+    }}
+>
+    Copy
+</Button>
+
+    </DialogActions>
+
+</Dialog>
+
+<Dialog
+    open={versionOpen}
+    onClose={() => setVersionOpen(false)}
+    fullWidth
+    maxWidth="sm"
+>
+
+    <DialogTitle>
+
+        Version History
+
+    </DialogTitle>
+
+    <DialogContent>
+
+        {versions.map((version) => (
+
+            <Box
+                key={version.id}
+                sx={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    mb: 2,
+                    p: 1,
+                    borderBottom: "1px solid #eee"
+                }}
+            >
+
+                <Box>
+
+    <Typography
+        component="div"
+        sx={{
+            display: "flex",
+            alignItems: "center",
+            gap: 1
+        }}
+    >
+        <span>Version {version.version}</span>
+
+        {version.latest && (
+
+            <Chip
+                label="Latest"
+                color="success"
+                size="small"
+            />
+
+        )}
+
+    </Typography>
+
+    <Typography variant="body2">
+        Uploaded By : {version.uploadedBy}
+    </Typography>
+
+    <Typography variant="body2">
+        {new Date(version.uploadedAt).toLocaleString()}
+    </Typography>
+
+</Box>
+
+                <Button
+    variant="outlined"
+    onClick={() => handleVersionDownload(version)}
+>
+    Download
+</Button>
+
+<Button
+    variant="outlined"
+    onClick={() => handleCopyVersion(version)}
+>
+    Copy
+</Button>
+
+<Button
+    color="error"
+    variant="outlined"
+    onClick={() => handleDeleteVersion(version)}
+>
+    Delete
+</Button>
+
+
+
+            </Box>
+
+        ))}
+
+    </DialogContent>
+
+    <DialogActions>
+
+        <Button
+            onClick={() => setVersionOpen(false)}
         >
-            Copy
+            Close
         </Button>
 
     </DialogActions>
 
 </Dialog>
 
-<Snackbar
-    open={snackbar.open}
-    autoHideDuration={3000}
-    onClose={() =>
-        setSnackbar({
-            ...snackbar,
-            open: false
-        })
-    }
->
-    <Alert
-        severity={snackbar.severity}
-        variant="filled"
-        onClose={() =>
-            setSnackbar({
-                ...snackbar,
-                open: false
-            })
-        }
-    >
-        {snackbar.message}
-    </Alert>
-</Snackbar>
 
 </div>
 

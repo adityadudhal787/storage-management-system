@@ -14,3 +14,24 @@ export const login = async (username, password) => {
     return response.data;
 
 };
+export const logout = async () => {
+
+    const token = localStorage.getItem("accessToken");
+
+    const response = await axios.post(
+
+        `${API_BASE_URL}/auth/logout`,
+
+        {},
+
+        {
+            headers: {
+                Authorization: `Bearer ${token}`
+            }
+        }
+
+    );
+
+    return response.data;
+
+};
