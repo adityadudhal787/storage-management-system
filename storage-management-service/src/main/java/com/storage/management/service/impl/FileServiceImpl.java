@@ -129,25 +129,20 @@ public class FileServiceImpl implements FileService {
                     .orElseThrow(() ->
                             new ResourceNotFoundException("Volume not found with id : " + volumeId));
 
-            System.out.println("2 - Volume found");
 
             if (volume.getStatus() != VolumeStatus.ACTIVE) {
                 throw new RuntimeException("Volume inactive");
             }
 
-            System.out.println("3 - Volume active");
 
             User currentUser = getCurrentUser();
 
-            System.out.println("4 - User found");
 
             long usedSpace = calculateUsedSpace(volume);
 
-            System.out.println("5 - Used space = " + usedSpace);
 
             if (usedSpace + fileSize > volume.getMaxSize()) {
 
-                System.out.println("6 - Capacity exceeded");
 
                 throw new VolumeCapacityExceededException(
                         "Volume capacity exceeded.",
@@ -158,7 +153,6 @@ public class FileServiceImpl implements FileService {
                 );
             }
 
-            System.out.println("7 - Before saveFile");
 
             FileUploadResponse response = saveFile(
                     volume,
@@ -169,13 +163,11 @@ public class FileServiceImpl implements FileService {
                     currentUser
             );
 
-            System.out.println("8 - After saveFile");
 
             return response;
 
         } catch (Exception e) {
 
-            System.out.println("******** uploadTusFile Exception ********");
             e.printStackTrace();
 
             throw e;
@@ -403,10 +395,6 @@ public class FileServiceImpl implements FileService {
 
             Path destination = volumeFolder.resolve(physicalFileName);
 
-            System.out.println("Application File Name : " + applicationFileName);
-            System.out.println("Physical File Name    : " + physicalFileName);
-            System.out.println("Destination           : " + destination);
-
             byte[] originalBytes = inputStream.readAllBytes();
 
             String checksum = ChecksumUtil.generateChecksum(
@@ -422,7 +410,6 @@ public class FileServiceImpl implements FileService {
                     StandardOpenOption.TRUNCATE_EXISTING
             );
 
-            System.out.println("STEP 1 - Before Entity");
 
             StoredFile storedFile = StoredFile.builder()
                     .fileName(applicationFileName)
@@ -440,12 +427,10 @@ public class FileServiceImpl implements FileService {
                     .uploadedBy(currentUser)
                     .build();
 
-            System.out.println("STEP 2 - Before Save");
 
             StoredFile savedFile =
                     storedFileRepository.save(storedFile);
 
-            System.out.println("STEP 3 - After Save");
 
             return FileUploadResponse.builder()
                     .fileId(savedFile.getId())
@@ -620,12 +605,7 @@ public class FileServiceImpl implements FileService {
                 );
             }
 
-            /*
-             * IMPORTANT
-             * Copy creates a NEW document.
-             * If same name exists -> Introduction (1).txt
-             * Never create a version while copying.
-             */
+
             String applicationFileName =
                     generateUniqueStoredFileName(
                             targetVolume,

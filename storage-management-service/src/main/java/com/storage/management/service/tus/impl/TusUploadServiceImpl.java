@@ -29,26 +29,14 @@ public class TusUploadServiceImpl implements TusUploadService {
 
         UploadInfo uploadInfo = tusFileUploadService.getUploadInfo(uploadUri);
 
-        System.out.println("Offset : " + uploadInfo.getOffset());
-        System.out.println("Length : " + uploadInfo.getLength());
-        System.out.println("Complete : " + uploadInfo.isUploadInProgress());
 
         InputStream inputStream = tusFileUploadService.getUploadedBytes(uploadUri);
 
-        System.out.println("Available = " + inputStream.available());
-
-        System.out.println("========== METADATA ==========");
-        System.out.println(uploadInfo.getMetadata());
-        System.out.println("==============================");
 
         String volumeIdValue = uploadInfo.getMetadata().get("volumeId");
         String fileName = uploadInfo.getMetadata().get("filename");
         String contentType = uploadInfo.getMetadata().get("contentType");
 
-        log.info("volumeId   : {}" , volumeIdValue);
-        System.out.println("volumeId   : " + volumeIdValue);
-        System.out.println("filename   : " + fileName);
-        System.out.println("contentType: " + contentType);
 
         if (volumeIdValue == null) {
             throw new RuntimeException("volumeId metadata is missing.");
@@ -65,11 +53,9 @@ public class TusUploadServiceImpl implements TusUploadService {
                 inputStream
         );
 
-        System.out.println("File saved successfully.");
 
         // Delete completed TUS temporary upload
         tusFileUploadService.deleteUpload(uploadUri);
 
-        System.out.println("Temporary TUS upload deleted.");
     }
 }

@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import me.desair.tus.server.TusFileUploadService;
+import me.desair.tus.server.upload.UploadInfo;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -23,19 +24,48 @@ public class TusController {
         System.out.println("Method : " + request.getMethod());
         System.out.println("URI    : " + request.getRequestURI());
 
+        // Let the TUS server process the request first
         tusFileUploadService.process(request, response);
 
+        // Only after PATCH requests
         if ("PATCH".equalsIgnoreCase(request.getMethod())) {
-
-            System.out.println("PATCH COMPLETED");
 
             String uploadUri = request.getRequestURI();
 
             try {
-                tusUploadService.processCompletedUpload(uploadUri);
+
+                UploadInfo uploadInfo =
+                        tusFileUploadService.getUploadInfo(uploadUri);
+
+                if (uploadInfo != null) {
+
+                    System.out.println(
+                            "Offset = " + uploadInfo.getOffset()
+                    );
+
+                    System.out.println(
+                            "Length = " + uploadInfo.getLength()
+                    );
+
+                    // Execute ONLY when upload is completely finished
+                    if (!uploadInfo.isUploadInProgress()) {
+
+                        System.out.println("UPLOAD COMPLETED");
+
+                        tusUploadService.processCompletedUpload(uploadUri);
+
+                    }
+
+                }
+
             } catch (Exception e) {
+
                 e.printStackTrace();
+
             }
+
         }
+
     }
+
 }
