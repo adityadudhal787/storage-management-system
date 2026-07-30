@@ -36,4 +36,13 @@ public class FileResponse {
     private LocalDateTime lastDownloadedAt;
 
     private Long downloadCount;
+
+    private Integer version;
+
+    private Boolean latest;
+
+    private Long volumeId;
+
+    private String fileGroupId;
+
 }

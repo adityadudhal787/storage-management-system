@@ -18,11 +18,18 @@ public class FileMapper {
                 .fileSize(file.getFileSize())
                 .checksum(file.getChecksum())
                 .storagePath(file.getStoragePath())
+                .volumeId(file.getVolume().getId())
                 .volumeName(file.getVolume().getName())
                 .uploadedBy(file.getUploadedBy().getUsername())
                 .uploadedAt(file.getUploadedAt())
                 .lastDownloadedAt(file.getLastDownloadedAt())
                 .downloadCount(file.getDownloadCount())
+
+                // ADD THESE
+                .version(file.getVersion())
+                .latest(file.getLatest())
+                .fileGroupId(file.getFileGroupId())
+
                 .build();
     }
 }

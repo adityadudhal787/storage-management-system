@@ -3,6 +3,7 @@ package com.storage.management.service;
 import com.storage.management.dto.file.FileDownloadResponse;
 import com.storage.management.dto.file.FileResponse;
 import com.storage.management.dto.file.FileUploadResponse;
+import com.storage.management.dto.file.VersionHistoryResponse;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -21,9 +22,19 @@ public interface FileService {
 
     FileDownloadResponse downloadFile(Long fileId);
 
-    void deleteAllVersions(Long volumeId, String fileName);
+    void deleteAllVersions(String fileGroupId);
 
     FileUploadResponse copyFile(
             Long fileId,
             Long targetVolumeId);
+
+    List<VersionHistoryResponse> getVersionHistory(
+            Long fileId);
+
+    void deleteFileVersion(Long versionId);
+
+    FileUploadResponse copyVersion(
+            Long versionId,
+            Long targetVolumeId);
+
 }

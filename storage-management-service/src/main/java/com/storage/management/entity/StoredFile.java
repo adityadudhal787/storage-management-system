@@ -55,5 +55,16 @@ public class StoredFile {
     @JoinColumn(name = "uploaded_by", nullable = false)
     private User uploadedBy;
 
+    @Column(nullable = false)
+    @Builder.Default
+    private Integer version = 1;
+
+    @Column(nullable = false)
+    @Builder.Default
+    private Boolean latest = true;
+
+    @Column(nullable = false, updatable = false)
+    private String fileGroupId;
+
     
 }

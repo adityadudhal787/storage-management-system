@@ -43,4 +43,24 @@ public interface StoredFileRepository extends JpaRepository<StoredFile, Long> {
        WHERE f.volume = :volume
        """)
     Long getUsedSpaceByVolume(@Param("volume") Volume volume);
+
+    Optional<StoredFile> findByVolumeAndOriginalFileNameAndLatestTrue(
+            Volume volume,
+            String originalFileName);
+
+Optional<StoredFile> findByFileGroupIdAndLatestTrue(String fileGroupId);
+
+
+//    List<StoredFile> findByVolumeAndOriginalFileNameOrderByVersionDesc(
+//            Volume volume,
+//            String originalFileName);
+
+
+    List<StoredFile> findByLatestTrue();
+
+    List<StoredFile> findByVolumeAndLatestTrue(
+            Volume volume);
+
+    List<StoredFile> findByFileGroupIdOrderByVersionDesc(String fileGroupId);
+
 }

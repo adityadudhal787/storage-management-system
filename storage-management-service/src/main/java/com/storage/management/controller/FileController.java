@@ -1,9 +1,6 @@
 package com.storage.management.controller;
 
-import com.storage.management.dto.file.CopyFileRequest;
-import com.storage.management.dto.file.FileDownloadResponse;
-import com.storage.management.dto.file.FileResponse;
-import com.storage.management.dto.file.FileUploadResponse;
+import com.storage.management.dto.file.*;
 import com.storage.management.service.FileService;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import lombok.RequiredArgsConstructor;
@@ -54,6 +51,25 @@ public class FileController {
         return ResponseEntity.ok("File deleted successfully.");
     }
 
+    @GetMapping("/{fileId}/versions")
+    public List<VersionHistoryResponse> getVersionHistory(
+            @PathVariable Long fileId) {
+
+        return fileService.getVersionHistory(fileId);
+
+    }
+
+    @DeleteMapping("/versions/{versionId}")
+    public ResponseEntity<String> deleteVersion(
+            @PathVariable Long versionId) {
+
+        fileService.deleteFileVersion(versionId);
+
+        return ResponseEntity.ok(
+                "Version deleted successfully.");
+
+    }
+
     @GetMapping("/download/{fileId}")
     public ResponseEntity<byte[]> downloadFile(@PathVariable Long fileId) {
 
@@ -68,15 +84,15 @@ public class FileController {
                 .body(response.getFile());
     }
 
-    @DeleteMapping("/all-versions")
+    @DeleteMapping("/all-versions/{fileGroupId}")
     public ResponseEntity<String> deleteAllVersions(
-            @RequestParam Long volumeId,
-            @RequestParam String fileName) {
+            @PathVariable String fileGroupId) {
 
-        fileService.deleteAllVersions(volumeId, fileName);
+        fileService.deleteAllVersions(fileGroupId);
 
         return ResponseEntity.ok("All versions deleted successfully.");
     }
+
     @PostMapping("/{fileId}/copy")
     public FileUploadResponse copyFile(
 
@@ -86,6 +102,18 @@ public class FileController {
 
         return fileService.copyFile(
                 fileId,
+                request.getTargetVolumeId());
+
+    }
+    @PostMapping("/versions/{versionId}/copy")
+    public FileUploadResponse copyVersion(
+
+            @PathVariable Long versionId,
+
+            @RequestBody CopyFileRequest request) {
+
+        return fileService.copyVersion(
+                versionId,
                 request.getTargetVolumeId());
 
     }

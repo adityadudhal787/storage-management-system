@@ -3,6 +3,7 @@ package com.storage.management.service.impl;
 import com.storage.management.config.StorageProperties;
 import com.storage.management.dto.file.FileResponse;
 import com.storage.management.dto.file.FileUploadResponse;
+import com.storage.management.dto.file.VersionHistoryResponse;
 import com.storage.management.entity.StoredFile;
 import com.storage.management.entity.User;
 import com.storage.management.entity.Volume;
@@ -32,13 +33,16 @@ import java.io.*;
 import java.nio.file.*;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import com.storage.management.dto.file.FileDownloadResponse;
 import com.storage.management.enums.Role;
 
 import java.io.File;
 import java.io.FileInputStream;
+import com.storage.management.util.PhysicalFileNameGenerator;
 
 @Service
 @RequiredArgsConstructor
@@ -249,9 +253,35 @@ public class FileServiceImpl implements FileService {
     }
 
     @Override
+    public List<VersionHistoryResponse> getVersionHistory(Long fileId) {
+
+        StoredFile selectedFile = storedFileRepository.findById(fileId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "File not found with id : " + fileId));
+
+        List<StoredFile> versions =
+                storedFileRepository.findByFileGroupIdOrderByVersionDesc(
+                        selectedFile.getFileGroupId());
+
+        return versions.stream()
+                .map(file -> VersionHistoryResponse.builder()
+                        .id(file.getId())
+                        .version(file.getVersion())
+                        .latest(file.getLatest())
+                        .originalFileName(file.getOriginalFileName())
+                        .fileSize(file.getFileSize())
+                        .uploadedBy(file.getUploadedBy().getUsername())
+                        .uploadedAt(file.getUploadedAt())
+                        .build())
+                .toList();
+    }
+
+
+    @Override
     public List<FileResponse> getAllFiles() {
 
-        return storedFileRepository.findAll()
+        return storedFileRepository.findByLatestTrue()
                 .stream()
                 .map(FileMapper::toResponse)
                 .toList();
@@ -264,17 +294,20 @@ public class FileServiceImpl implements FileService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Volume not found."));
 
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
         User currentUser = getCurrentUser();
 
         List<StoredFile> files;
 
         if (currentUser.getRole() == Role.ADMIN) {
-            files = storedFileRepository.findByVolume(volume);
+
+            files = storedFileRepository.findByVolumeAndLatestTrue(volume);
+
         } else {
-            files = storedFileRepository.findByVolumeAndUploadedBy(volume, currentUser);
+
+            files = storedFileRepository.findByVolumeAndUploadedBy(volume, currentUser)
+                    .stream()
+                    .filter(StoredFile::getLatest)
+                    .toList();
         }
 
         return files.stream()
@@ -287,32 +320,12 @@ public class FileServiceImpl implements FileService {
 
         StoredFile storedFile = storedFileRepository.findById(fileId)
                 .orElseThrow(() ->
-                        new ResourceNotFoundException("File not found with id : " + fileId));
+                        new ResourceNotFoundException(
+                                "File not found with id : " + fileId));
 
-        User currentUser = getCurrentUser();
-
-        if (currentUser.getRole() != Role.ADMIN &&
-                !storedFile.getUploadedBy().getId().equals(currentUser.getId())) {
-
-            throw new AccessDeniedException("You are not authorized to delete this file.");
-        }
-
-        Path filePath = Paths.get(
-                storageProperties.getRootPath(),
-                storedFile.getStoragePath().replace("/", File.separator)
-        );
-
-        File physicalFile = filePath.toFile();
-
-        if (physicalFile.exists()) {
-
-            if (!physicalFile.delete()) {
-                throw new RuntimeException("Unable to delete physical file.");
-            }
-        }
-
-        storedFileRepository.delete(storedFile);
+        deleteAllVersions(storedFile.getFileGroupId());
     }
+
 
     private User getCurrentUser() {
 
@@ -341,6 +354,7 @@ public class FileServiceImpl implements FileService {
 
         return Math.round((bytes / (1024.0 * 1024.0)) * 100.0) / 100.0;
     }
+
     public FileUploadResponse saveFile(
             Volume volume,
             String originalFileName,
@@ -358,55 +372,49 @@ public class FileServiceImpl implements FileService {
 
             Files.createDirectories(volumeFolder);
 
-            List<StoredFile> existingFiles =
-                    storedFileRepository.findByVolume(volume);
+            // Google Drive Version Management
+            String applicationFileName = originalFileName;
 
-            // ************ ONLY CHANGE STARTS HERE ************
-            Set<String> existingNames = existingFiles.stream()
-                    .map(file -> {
-                        String storedName = file.getFileName();
+            // Get latest version only once
+            // Check whether this is a new upload or a new version
+            Optional<StoredFile> latestFile =
+                    storedFileRepository.findByVolumeAndOriginalFileNameAndLatestTrue(
+                            volume,
+                            applicationFileName);
 
-                        if (storedName.endsWith(".enc")) {
-                            storedName = storedName.substring(0, storedName.length() - 4);
-                        }
+            Integer version = 1;
+            String fileGroupId = UUID.randomUUID().toString();
 
-                        return storedName;
-                    })
-                    .collect(Collectors.toSet());
+            if (latestFile.isPresent()) {
 
-            System.out.println("Existing File Names : " + existingNames);
-            // ************ ONLY CHANGE ENDS HERE ************
+                StoredFile previousVersion = latestFile.get();
 
-            String storedFileName = FileNameGenerator.generate(
-                    originalFileName,
-                    existingNames
-            );
+                version = previousVersion.getVersion() + 1;
 
-            storedFileName = storedFileName + ".enc";
+                fileGroupId = previousVersion.getFileGroupId();
 
-            Path destination = volumeFolder.resolve(storedFileName);
-            System.out.println("Step 1 - Destination: " + destination);
+                previousVersion.setLatest(false);
 
-            // Read original file bytes
+                storedFileRepository.save(previousVersion);
+            }
+
+            // UUID physical name
+            String physicalFileName = PhysicalFileNameGenerator.generate();
+
+            Path destination = volumeFolder.resolve(physicalFileName);
+
+            System.out.println("Application File Name : " + applicationFileName);
+            System.out.println("Physical File Name    : " + physicalFileName);
+            System.out.println("Destination           : " + destination);
+
             byte[] originalBytes = inputStream.readAllBytes();
 
-            System.out.println("Original Bytes Length : " + originalBytes.length);
-            System.out.println("Expected File Size    : " + fileSize);
-            System.out.println("InputStream Available : " + inputStream.available());
-
-            System.out.println("Step 2 - Bytes Read: " + originalBytes.length);
-
-            // Generate checksum
             String checksum = ChecksumUtil.generateChecksum(
                     new ByteArrayInputStream(originalBytes));
 
-            // Encrypt file
             byte[] encryptedBytes =
                     encryptionService.encrypt(originalBytes);
 
-            System.out.println("Step 3 - Encryption Done");
-
-            // Write encrypted file
             Files.write(
                     destination,
                     encryptedBytes,
@@ -414,25 +422,30 @@ public class FileServiceImpl implements FileService {
                     StandardOpenOption.TRUNCATE_EXISTING
             );
 
-            System.out.println("Step 4 - File Written");
+            System.out.println("STEP 1 - Before Entity");
 
             StoredFile storedFile = StoredFile.builder()
-                    .fileName(storedFileName)
-                    .originalFileName(storedFileName.replace(".enc", ""))
+                    .fileName(applicationFileName)
+                    .originalFileName(applicationFileName)
+                    .version(version)
+                    .latest(true)
+                    .fileGroupId(fileGroupId)
                     .contentType(contentType)
                     .fileSize(fileSize)
                     .checksum(checksum)
-                    .storagePath(volume.getPath() + "/" + storedFileName)
+                    .storagePath(volume.getPath() + "/" + physicalFileName)
                     .uploadedAt(LocalDateTime.now())
                     .downloadCount(0L)
                     .volume(volume)
                     .uploadedBy(currentUser)
                     .build();
 
+            System.out.println("STEP 2 - Before Save");
+
             StoredFile savedFile =
                     storedFileRepository.save(storedFile);
 
-            System.out.println("Step 5 - Database Saved");
+            System.out.println("STEP 3 - After Save");
 
             return FileUploadResponse.builder()
                     .fileId(savedFile.getId())
@@ -448,135 +461,155 @@ public class FileServiceImpl implements FileService {
             throw new RuntimeException("File upload failed.", ex);
         }
     }
+
     @Transactional
     @Override
-    public void deleteAllVersions(Long volumeId, String fileName) {
-
-        Volume volume = volumeRepository.findById(volumeId)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("Volume not found."));
+    public void deleteAllVersions(String fileGroupId) {
 
         User currentUser = getCurrentUser();
 
-        // Extract base name and extension
-        int dotIndex = fileName.lastIndexOf(".");
+        List<StoredFile> versions =
+                storedFileRepository.findByFileGroupIdOrderByVersionDesc(fileGroupId);
 
-        String extension = "";
-        String baseName = fileName;
+        if (versions.isEmpty()) {
 
-        if (dotIndex != -1) {
-            extension = fileName.substring(dotIndex);
-            baseName = fileName.substring(0, dotIndex);
+            throw new ResourceNotFoundException(
+                    "File not found.");
+
         }
 
-        // Remove (1), (2), (3)... if user passes one of those
-        baseName = baseName.replaceAll("\\(\\d+\\)$", "");
+        for (StoredFile storedFile : versions) {
 
-        List<StoredFile> files =
-                storedFileRepository.findByVolume(volume);
+            if (currentUser.getRole() != Role.ADMIN &&
+                    !storedFile.getUploadedBy().getId().equals(currentUser.getId())) {
 
-        for (StoredFile storedFile : files) {
+                continue;
 
-            String original = storedFile.getOriginalFileName();
-
-            System.out.println("--------------------------------");
-            System.out.println("DB Original : " + original);
-
-            int fileDot = original.lastIndexOf(".");
-
-            String currentExtension = "";
-            String currentBase = original;
-
-            if (fileDot != -1) {
-                currentExtension = original.substring(fileDot);
-                currentBase = original.substring(0, fileDot);
             }
 
-            currentBase = currentBase.replaceAll("\\(\\d+\\)$", "");
+            Path filePath = Paths.get(
+                    storageProperties.getRootPath(),
+                    storedFile.getStoragePath().replace("/", File.separator)
+            );
 
-            System.out.println("Current Base      : " + currentBase);
-            System.out.println("Current Extension : " + currentExtension);
+            try {
 
-            System.out.println("Requested Base      : " + baseName);
-            System.out.println("Requested Extension : " + extension);
+                Files.deleteIfExists(filePath);
 
-            System.out.println("Base Match : " + currentBase.equals(baseName));
-            System.out.println("Ext Match  : " + currentExtension.equals(extension));
+            } catch (IOException e) {
 
-            if (currentBase.equals(baseName)
-                    && currentExtension.equals(extension)) {
-
-                if (currentUser.getRole() != Role.ADMIN &&
-                        !storedFile.getUploadedBy().getId().equals(currentUser.getId())) {
-
-                    continue;
-                }
-
-                Path filePath = Paths.get(
-                        storageProperties.getRootPath(),
-                        storedFile.getStoragePath().replace("/", File.separator)
+                throw new RuntimeException(
+                        "Unable to delete physical file : "
+                                + filePath,
+                        e
                 );
 
-                File physicalFile = filePath.toFile();
-
-                if (physicalFile.exists()) {
-
-                    if (physicalFile.delete()) {
-                        System.out.println("Deleted File : " + physicalFile.getAbsolutePath());
-                    } else {
-                        System.out.println("Unable to delete : " + physicalFile.getAbsolutePath());
-                    }
-                }
-
-                storedFileRepository.delete(storedFile);
-
-                System.out.println("Deleted DB Record : " + storedFile.getOriginalFileName());
             }
+
+            storedFileRepository.delete(storedFile);
+
         }
+
+        storedFileRepository.flush();
+
     }
+
+    @Override
+    @Transactional
+    public void deleteFileVersion(Long versionId) {
+
+        StoredFile file = storedFileRepository.findById(versionId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Version not found with id : " + versionId));
+
+        User currentUser = getCurrentUser();
+
+        if (currentUser.getRole() != Role.ADMIN &&
+                !file.getUploadedBy().getId().equals(currentUser.getId())) {
+
+            throw new AccessDeniedException(
+                    "You are not authorized to delete this version.");
+
+        }
+
+        Path filePath = Paths.get(
+                storageProperties.getRootPath(),
+                file.getStoragePath().replace("/", File.separator)
+        );
+
+        File physicalFile = filePath.toFile();
+
+        if (physicalFile.exists()) {
+
+            if (!physicalFile.delete()) {
+
+                throw new RuntimeException(
+                        "Unable to delete physical file.");
+
+            }
+
+        }
+
+        boolean wasLatest = Boolean.TRUE.equals(file.getLatest());
+
+        String fileGroupId = file.getFileGroupId();
+
+        storedFileRepository.delete(file);
+
+        storedFileRepository.flush();
+
+        if (wasLatest) {
+
+            List<StoredFile> remainingVersions =
+                    storedFileRepository.findByFileGroupIdOrderByVersionDesc(fileGroupId);
+
+            if (!remainingVersions.isEmpty()) {
+
+                StoredFile newest = remainingVersions.get(0);
+
+                newest.setLatest(true);
+
+                storedFileRepository.save(newest);
+
+            }
+
+        }
+
+    }
+
     @Override
     public FileUploadResponse copyFile(
             Long fileId,
             Long targetVolumeId) {
 
-        try{
+        try {
+
             StoredFile sourceFile = storedFileRepository.findById(fileId)
                     .orElseThrow(() ->
                             new ResourceNotFoundException(
                                     "File not found with id : " + fileId));
-
-            System.out.println("1 - Source file found : " + sourceFile.getFileName());
 
             Volume targetVolume = volumeRepository.findById(targetVolumeId)
                     .orElseThrow(() ->
                             new ResourceNotFoundException(
                                     "Target volume not found with id : " + targetVolumeId));
 
-            System.out.println("2 - Target volume found : " + targetVolume.getName());
-
             if (sourceFile.getVolume().getId().equals(targetVolumeId)) {
 
                 throw new SameVolumeCopyException(
                         "Source and target volume cannot be the same.");
-
             }
 
-            System.out.println("3 - Source and target volumes are different");
             if (targetVolume.getStatus() != VolumeStatus.ACTIVE) {
 
                 throw new InactiveVolumeException(
                         "Target volume is inactive.");
-
             }
 
-            System.out.println("4 - Target volume is ACTIVE");
             long usedSpace = calculateUsedSpace(targetVolume);
 
-            System.out.println("5 - Used Space = " + usedSpace);
-
             if (usedSpace + sourceFile.getFileSize() > targetVolume.getMaxSize()) {
-
-                System.out.println("6 - Target Volume Capacity Exceeded");
 
                 throw new VolumeCapacityExceededException(
                         "Target volume capacity exceeded.",
@@ -587,18 +620,28 @@ public class FileServiceImpl implements FileService {
                 );
             }
 
-            System.out.println("7 - Capacity Validation Passed");
+            /*
+             * IMPORTANT
+             * Copy creates a NEW document.
+             * If same name exists -> Introduction (1).txt
+             * Never create a version while copying.
+             */
+            String applicationFileName =
+                    generateUniqueStoredFileName(
+                            targetVolume,
+                            sourceFile.getOriginalFileName());
 
-            String storedFileName = generateUniqueStoredFileName(
-                    targetVolume,
-                    sourceFile.getOriginalFileName());
+            // New independent document
+            String fileGroupId = UUID.randomUUID().toString();
 
-            System.out.println("8 - Generated File Name : " + storedFileName);
+            Integer version = 1;
+
+            String physicalFileName =
+                    PhysicalFileNameGenerator.generate();
+
             Path sourcePath = Paths.get(
                     storageProperties.getRootPath(),
                     sourceFile.getStoragePath());
-
-            System.out.println("9 - Source Path : " + sourcePath);
 
             Path targetFolder = Paths.get(
                     storageProperties.getRootPath(),
@@ -606,12 +649,8 @@ public class FileServiceImpl implements FileService {
 
             Files.createDirectories(targetFolder);
 
-            System.out.println("10 - Target Folder : " + targetFolder);
-
             Path destinationPath =
-                    targetFolder.resolve(storedFileName);
-
-            System.out.println("11 - Destination Path : " + destinationPath);
+                    targetFolder.resolve(physicalFileName);
 
             Files.copy(
                     sourcePath,
@@ -619,18 +658,19 @@ public class FileServiceImpl implements FileService {
                     StandardCopyOption.REPLACE_EXISTING
             );
 
-            System.out.println("12 - Physical file copied successfully");
-
             User currentUser = getCurrentUser();
 
-            System.out.println("13 - Current User : " + currentUser.getUsername());
             StoredFile copiedFile = StoredFile.builder()
 
-                    .fileName(storedFileName)
+                    .fileName(applicationFileName)
 
-                    .originalFileName(
-                            storedFileName.replace(".enc", "")
-                    )
+                    .originalFileName(applicationFileName)
+
+                    .version(version)
+
+                    .latest(true)
+
+                    .fileGroupId(fileGroupId)
 
                     .contentType(sourceFile.getContentType())
 
@@ -641,7 +681,7 @@ public class FileServiceImpl implements FileService {
                     .storagePath(
                             targetVolume.getPath()
                                     + "/"
-                                    + storedFileName
+                                    + physicalFileName
                     )
 
                     .uploadedAt(LocalDateTime.now())
@@ -657,8 +697,6 @@ public class FileServiceImpl implements FileService {
             StoredFile savedFile =
                     storedFileRepository.save(copiedFile);
 
-            System.out.println("14 - Database record saved");
-
             return FileUploadResponse.builder()
 
                     .fileId(savedFile.getId())
@@ -671,9 +709,9 @@ public class FileServiceImpl implements FileService {
 
                     .build();
 
-        }catch (SameVolumeCopyException |
-                InactiveVolumeException |
-                VolumeCapacityExceededException e) {
+        } catch (SameVolumeCopyException |
+                 InactiveVolumeException |
+                 VolumeCapacityExceededException e) {
 
             throw e;
 
@@ -682,8 +720,26 @@ public class FileServiceImpl implements FileService {
             e.printStackTrace();
 
             throw new RuntimeException("File copy failed.", e);
-
         }
+    }
+
+
+    @Override
+    public FileUploadResponse copyVersion(
+            Long versionId,
+            Long targetVolumeId) {
+
+        return copyFile(versionId, targetVolumeId);
+
+    }
+    private Optional<StoredFile> getLatestFile(
+            Volume volume,
+            String originalFileName) {
+
+        return storedFileRepository
+                .findByVolumeAndOriginalFileNameAndLatestTrue(
+                        volume,
+                        originalFileName);
     }
 
     private String generateUniqueStoredFileName(
@@ -694,25 +750,55 @@ public class FileServiceImpl implements FileService {
                 storedFileRepository.findByVolume(volume);
 
         Set<String> existingNames = existingFiles.stream()
-                .map(file -> {
-
-                    String storedName = file.getFileName();
-
-                    if (storedName.endsWith(".enc")) {
-                        storedName = storedName.substring(
-                                0,
-                                storedName.length() - 4);
-                    }
-
-                    return storedName;
-
-                })
+                .map(StoredFile::getFileName)
                 .collect(Collectors.toSet());
-
-        System.out.println("Existing File Names : " + existingNames);
 
         return FileNameGenerator.generate(
                 originalFileName,
-                existingNames) + ".enc";
+                existingNames);
     }
+
+    private Optional<StoredFile> getLatestFile(
+            String fileGroupId) {
+
+        return storedFileRepository
+                .findByFileGroupIdAndLatestTrue(fileGroupId);
+
+    }
+
+
+    private Integer getNextVersion(
+            String fileGroupId) {
+
+        Optional<StoredFile> latest =
+                getLatestFile(fileGroupId);
+
+        if (latest.isPresent()) {
+
+            return latest.get().getVersion() + 1;
+
+        }
+
+        return 1;
+
+    }
+
+    private void markOldVersionInactive(
+            String fileGroupId) {
+
+        Optional<StoredFile> latest =
+                getLatestFile(fileGroupId);
+
+        if (latest.isPresent()) {
+
+            StoredFile file = latest.get();
+
+            file.setLatest(false);
+
+            storedFileRepository.save(file);
+
+        }
+
+    }
+
 }
