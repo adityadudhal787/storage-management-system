@@ -1,6 +1,4 @@
-Storage Management System — README.md
-Instructions: Copy everything below the line and paste it directly into your GitHub README.md editor, then click "Commit changes...".
-─────────────────────────────────────────────────────────────────
+
 # Storage Management System
 
 A full-stack **Storage Management System** built with **Java / Spring Boot** and a drag-and-drop web UI. It supports resumable large-file uploads using the **TUS protocol**, JWT-based authentication, AES encryption for secure storage, MySQL persistence, and interactive API documentation via Swagger UI.
