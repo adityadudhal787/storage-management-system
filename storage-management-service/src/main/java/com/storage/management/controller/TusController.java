@@ -8,7 +8,7 @@ import me.desair.tus.server.TusFileUploadService;
 import me.desair.tus.server.upload.UploadInfo;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
+import me.desair.tus.server.upload.UploadInfo;
 @RestController
 @RequiredArgsConstructor
 public class TusController {
@@ -37,6 +37,10 @@ public class TusController {
                 UploadInfo uploadInfo =
                         tusFileUploadService.getUploadInfo(uploadUri);
 
+                System.out.println("===== UPLOAD INFO =====");
+                System.out.println("Offset      = " + uploadInfo.getOffset());
+                System.out.println("Length      = " + uploadInfo.getLength());
+                System.out.println("In Progress = " + uploadInfo.isUploadInProgress());
                 if (uploadInfo != null) {
 
                     System.out.println(

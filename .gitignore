@@ -1,0 +1,15 @@
+# Backend (Java / Maven / IntelliJ)
+**/target/
+**/.idea/
+**/*.iml
+**/application-local.properties
+
+# Frontend (Node / Angular / React)
+**/node_modules/
+**/dist/
+**/build/
+**/.env
+
+# OS files
+.DS_Store
+Thumbs.db
